@@ -282,7 +282,7 @@ def anonymize_cliente_lgpd(
     projects = (
         db.execute(
             select(Project)
-            .options(selectinload(Project.attachments), selectinload(Project.acompanhamento))
+            .options(selectinload(Project.attachments), selectinload(Project.acompanhamento), selectinload(Project.proposta))
             .where(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
@@ -361,6 +361,10 @@ def anonymize_cliente_lgpd(
             hom_cfg["guided_flow"] = gf_copy
         proj.homologation_config = hom_cfg
 
+        # As condições da minuta podem identificar representantes e testemunhas.
+        proj.proposal_config = {k: v for k, v in (proj.proposal_config or {}).items() if k != "contract"}
+        if proj.proposta and proj.proposta.integrador_id == ctx.integrador_id:
+            proj.proposta.config_json = {k: v for k, v in proj.proposta.config_json.items() if k != "contract"}
         proj.client_name = ANONYMIZED_PLACEHOLDER
         proj.client_document = ANONYMIZED_PLACEHOLDER
         proj.installation_address = ANONYMIZED_PLACEHOLDER

@@ -320,8 +320,16 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
                     db.commit()
                 for raw in (None, files["datasheet_file"][1] + b"changed"):
                     monkeypatch.setattr(library, "_read_equipment_asset_bytes", lambda _: raw)
+                    # A consulta usa metadados. Ambas as emissões conferem o PDF privado.
+                    current = client.get(url)
+                    assert current.status_code == 200
                     denied = client.get(url + "/pdf")
                     assert denied.status_code == 422 and "datasheet" in denied.text.lower()
+                    contract = client.post(
+                        url + "/contract/pdf", headers={"X-Requested-With": "XMLHttpRequest"},
+                        json={"project_versao": current.json()["project_versao"]},
+                    )
+                    assert contract.status_code == 422 and "datasheet" in contract.text.lower(), contract.text[:300]
                 return
 
             # 6. Salva identidade visual padrão da integradora no Perfil Técnico e valida herança automática

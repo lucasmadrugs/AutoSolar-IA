@@ -8,9 +8,6 @@ import { readFileSync } from "node:fs";
 // e erro em PT sem detalhe interno, com botão "Tentar novamente" que
 // recarrega de verdade (reloadKey na dependência do efeito). Erro de carga
 // não pode virar KPI zerado nem "nenhum projeto cadastrado".
-// Lacuna restante conhecida (fora desta trava): a Biblioteca ainda mostra
-// a mensagem crua do erro, só com "Fechar", sem tentar novamente; e os
-// vazios de concessionárias/INMETRO dela não têm próximo passo clicável.
 // Não há tela própria de clientes: cliente vive na lista de projetos.
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -39,6 +36,7 @@ test("erro em PT sem detalhe interno e com tentar novamente que recarrega", () =
   for (const [nome, fonte] of [
     ["dashboard", dashboard],
     ["projetos", projetos],
+    ["biblioteca", biblioteca],
   ]) {
     assert.ok(!fonte.includes("err.message"), `${nome}: mensagem crua do erro na tela`);
     assert.match(fonte, /Verifique sua conexão e tente novamente\./, nome);
@@ -52,4 +50,17 @@ test("erro em PT sem detalhe interno e com tentar novamente que recarrega", () =
 test("erro de carga não vira zero nem vazio enganoso", () => {
   assert.match(dashboard, /<\/SkeletonGroup>\s*\) : error \? null : \(/);
   assert.match(projetos, /projects\.length === 0 && error \? null/);
+});
+
+test("Biblioteca separa falha de carga, contagens e ações dos vazios", () => {
+  assert.match(biblioteca, /function retryLoad\(\) \{\s*setLoading\(true\);\s*setLoadFailed\(false\);/);
+  assert.match(biblioteca, /Promise\.all\([\s\S]*?setLoadFailed\(true\)[\s\S]*?\}, \[reloadKey\]\);/);
+  assert.match(biblioteca, /loadFailed \? \(\s*<StatusAlert[\s\S]*?onClick=\{retryLoad\}>Tentar novamente/);
+  assert.match(biblioteca, /ready = !loading && !loadFailed/);
+  assert.match(biblioteca, /ready && tab\.count/);
+  assert.doesNotMatch(biblioteca, /concessionarias\.length \|\| 66/);
+  for (const reset of ["setDsSearch", "setDiagSearch", "setInmetroSearch"]) {
+    assert.ok(biblioteca.includes(reset + '("")'));
+  }
+  assert.equal((biblioteca.match(/>Limpar filtros</g) ?? []).length, 3);
 });

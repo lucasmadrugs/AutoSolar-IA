@@ -35,13 +35,16 @@ def _positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
-def _kit(db: Session, project: Project, issues: list[str], *, verify_upload: bool) -> list[Product]:
+def review_kit(
+    db: Session, project: Project, issues: list[str], *,
+    check_battery: bool = True, verify_upload: bool = True,
+) -> list[Product]:
     sizing = project.sizing_details or {}
     hom = project.homologation_config or {}
     bom = sizing.get("bom") or {}
     if bom.get("config", {}).get("inverters"):
         issues.append("Revise os inversores. O PDF não admite modelos mistos sem validação individual.")
-    if bom.get("values", {}).get("battery") == "Sim":
+    if check_battery and bom.get("values", {}).get("battery") == "Sim":
         issues.append("Bateria sem modelo e garantia validados no catálogo.")
     products = []
     for category, label, qty, model, power_key, warranty_key in (
@@ -184,7 +187,7 @@ def review_proposal(
             issues.append(f"Revise o campo de {label}. Remova promessas, comparações financeiras ou marca da plataforma.")
     if len(analysis.commercial_notes) > 240:
         issues.append("Reduza as observações comerciais para até 240 caracteres para o PDF.")
-    products = _kit(db, project, issues, verify_upload=verify_upload)
+    products = review_kit(db, project, issues, verify_upload=verify_upload)
     analysis.export_issues = issues
     analysis.export_warnings = [
         equipment_library.module_registry_warning()

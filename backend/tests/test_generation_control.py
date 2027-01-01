@@ -123,6 +123,7 @@ def test_failed_generation_safe_retry_without_duplicate_audit(dossier, monkeypat
     monkeypatch.setattr(homologation, "generate_homologation_zip", fail)
     response = client.post(path, headers=headers)
     assert response.status_code == 500 and response.headers["X-Generation-State"] == "failed"
+    assert response.json() == {"detail": {"code": "generation_failed", "message": "Falha na geração. Tente novamente."}}
     assert "private@example.invalid" not in response.text + caplog.text
     monkeypatch.setattr(homologation, "generate_homologation_zip", lambda *a, **kw: archive())
     assert client.post(path, headers=headers).status_code == 200

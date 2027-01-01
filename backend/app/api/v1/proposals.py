@@ -17,6 +17,7 @@ from app.models.project import Project
 from app.services.utility_modules.protocol import require_utility
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
+from app.schemas.contract import ContractExport, ContractKind
 from app.schemas.proposal import ProposalAnalysisResponse, ProposalConfigInput, ProposalTerms
 from app.services.audit_service import record_audit_log
 from app.services.financial_engine import build_commercial_proposal_analysis
@@ -110,6 +111,8 @@ def save_project_proposal_config(
         return {f: c.get(f) for f in fields if f in c}
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    if project.anonimizado_lgpd and payload.contract.model_dump(exclude_defaults=True):
+        raise HTTPException(422, "Projeto anonimizado. Não é possível registrar condições de contrato.")
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     replay = check_concurrency_or_replay(
         db,
@@ -160,6 +163,8 @@ def save_project_proposal_config(
         "highlight_color": analysis.branding.highlight_color,
         "show_company_logo": analysis.branding.show_company_logo,
     }
+    if not analysis.contract.model_dump(exclude_defaults=True):
+        cfg.pop("contract", None)
     project.proposal_config = cfg
     from app.services.bom_service import refresh_energy
     refresh_energy(project)
@@ -308,3 +313,56 @@ def generate_project_proposal_pdf_get(
 ) -> Response:
     """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
     return generate_project_proposal_pdf_post(project_id=project_id, payload=None, db=db, ctx=ctx, idempotency_key=idempotency_key)
+
+
+@router.post("/{project_id}/proposal/{kind}/pdf")
+@generation_endpoint
+def generate_project_contract(
+    project_id: str,
+    kind: ContractKind,
+    payload: ContractExport,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
+) -> Response:
+    """Uma via por solicitação, sem gravar PDF nem a preferência de retirada do aviso."""
+    import hashlib
+    import time
+
+    from app.core.resource_guards import guarded_operation
+    from app.services.contract_pdf import MODEL, contract_html, render_contract
+    from app.services.contract_review import review_contract
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
+    project = get_owned_project_or_403(db, project_id, ctx)
+    if project.versao != payload.project_versao:
+        raise HTTPException(409, "O projeto foi alterado. Recarregue e confira a proposta antes de emitir.")
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="pdf",
+    )
+    started = time.monotonic()
+    with guarded_operation("pdf", tenant=ctx.integrador_id):
+        analysis = build_commercial_proposal_analysis(project, profile=profile)
+        data = review_contract(db, project, profile, analysis, kind)
+        html = contract_html(project, profile, analysis, data, kind, remove_warning=payload.remove_warning)
+        pdf = render_contract(html)
+
+    confirm_generation(db, db)
+    record_usage_event(
+        db, attempt_id=attempt_id, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+        operation="pdf", bytes_processed=len(pdf), duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
+    record_audit_log(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, ip=ctx.client_ip,
+        acao="CONTRACT_PDF_WARNING_REMOVED" if payload.remove_warning else "CONTRACT_PDF_GENERATED",
+        entidade="contrato", entidade_id=project.id,
+        detalhes={"kind": kind, "model": MODEL, "project_versao": project.versao,
+                  "code": f"CT-{project.code}", "warning_removed": payload.remove_warning,
+                  "pdf_sha256": hashlib.sha256(pdf).hexdigest()},
+    )
+    return Response(content=pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{kind}-{project_id}.pdf"',
+        "Cache-Control": "private, no-store",
+    })

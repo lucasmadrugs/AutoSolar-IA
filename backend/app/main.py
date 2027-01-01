@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +16,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.upload_limit import MultipartLimit
 from app.core.csrf import CookieOriginGuard
-from app.core.observability import RequestTelemetry, configure_production_logs
+from app.core.observability import RequestTelemetry, configure_production_logs, internal_failure
 from app.core.database import check_readiness, engine, get_db, verify_postgres_runtime
 from app.core.security_headers import SecurityHeaders, receive_csp_report
 
@@ -54,6 +56,33 @@ app = AutoSolarAPI(
     ),
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    internal_failure(exc)
+    return JSONResponse(
+        status_code=500,
+        content={"code": "internal_error", "detail": "Não foi possível concluir a solicitação. Tente novamente."},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 500:
+        # Reconstrói o contrato de geração sem repassar detalhes ou cabeçalhos arbitrários.
+        if (exc.headers or {}).get("X-Generation-State") == "failed":
+            internal_failure(exc)
+            return JSONResponse(
+                status_code=500,
+                content={"detail": {"code": "generation_failed", "message": "Falha na geração. Tente novamente."}},
+                headers={"Cache-Control": "no-store", "X-Generation-State": "failed"},
+            )
+        return await unexpected_error(request, exc)
+    # Preserva erros de domínio, desafios de autenticação e Retry-After.
+    return await http_exception_handler(request, exc)
+
 
 app.add_middleware(MultipartLimit)
 app.add_middleware(CookieOriginGuard, origins=settings.cors_origins_list)
