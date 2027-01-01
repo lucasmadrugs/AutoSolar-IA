@@ -5,10 +5,14 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.api.v1.concessionarias import router
 from app.core.auth import get_current_integrador
 from app.core.database import get_db
+from app.models.normas import UtilityPause
 from app.services.concessionarias_rules import NORM_BOOKS
 
 ENDPOINT = "/concessionarias/diagram-library/modelo-norma"
@@ -18,9 +22,19 @@ ENDPOINT = "/concessionarias/diagram-library/modelo-norma"
 def api():
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_db] = lambda: None
-    with TestClient(app) as client:
-        yield client
+    engine = create_engine("sqlite:///:memory:", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    UtilityPause.__table__.create(engine)
+
+    def test_db():
+        with Session(engine) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = test_db
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        engine.dispose()
 
 
 def test_acesso_e_catalogo(api):

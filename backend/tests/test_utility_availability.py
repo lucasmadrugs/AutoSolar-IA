@@ -41,6 +41,9 @@ def test_pause_is_global_audited_and_scoped_to_canonical_key(env):
             res = client.get(route)
             assert res.status_code == 423, route
             assert KEY in res.json()["detail"] and OTHER not in res.text
+        book = f"{CATALOG}/diagram-library/modelo-norma"
+        assert client.get(book, params={"utility": KEY}).status_code == 423
+        assert client.get(book, params={"utility": OTHER}).content.startswith(b"%PDF")
         payload = {"client_name": "Teste", "utility_company": KEY, "connection_type": "Bifásico",
                    "installation_address": "Rua Teste, Campinas - SP", "tariff_brl_kwh": 0.95,
                    "consumption_history": [{"month": "JAN/26", "kwh": 520}]}
