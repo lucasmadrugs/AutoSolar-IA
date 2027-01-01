@@ -572,7 +572,7 @@ function ProjectDetailContent() {
                 {project.code}
               </Badge>
               <Badge variant="outline">{project.connection_type}</Badge>
-              <HelpCenter />
+              <HelpCenter screen="Jornada do projeto" step={flow.etapas.find((e) => e.id === activeEtapa)?.numero} />
               <span className="text-xs text-[var(--ink-muted)]">
                 Criado em {formatDateBR(project.created_at)}
               </span>
