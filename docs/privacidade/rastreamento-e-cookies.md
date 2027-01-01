@@ -1,7 +1,7 @@
 # Rastreamento, cookies e armazenamento local — auditoria
 
 Revalidação em 31/12/2026 (horário de Brasília), sobre a `main` em
-`3c27b8a`, já com os PRs #98, #99 e #96. **Os itens 8, 11 e 17 continuam
+`bcd2d46`, já com os PRs #98, #99, #96 e #101. **Os itens 8, 11 e 17 continuam
 parciais.** Conferimos as dependências diretas, os arquivos de texto em
 `frontend/src/` e `frontend/public/`, a emissão de cookies no backend e a
 política publicada pelo código. Os prazos abaixo são os padrões do
