@@ -74,6 +74,8 @@ export default function TechnicalProfilePage() {
   const [isComplete, setIsComplete] = useState(false);
   const [justUnlockedOnboarding, setJustUnlockedOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingSignature, setUploadingSignature] = useState(false);
@@ -109,13 +111,8 @@ export default function TechnicalProfilePage() {
         });
         setIsComplete(profile.is_complete);
       })
-      .catch((err) => {
-        if (mounted) {
-          setFeedback({
-            type: "error",
-            text: err instanceof Error ? err.message : "Erro ao carregar o perfil técnico.",
-          });
-        }
+      .catch(() => {
+        if (mounted) setLoadFailed(true);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -123,7 +120,7 @@ export default function TechnicalProfilePage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function handleUploadLogo(file: File) {
     setUploadingLogo(true);
@@ -135,10 +132,10 @@ export default function TechnicalProfilePage() {
         type: "success",
         text: `Logotipo "${res.original_filename}" salvo com sucesso.`,
       });
-    } catch (err) {
+    } catch {
       setLogoStatus({
         type: "error",
-        text: err instanceof Error ? err.message : "Erro ao enviar logotipo.",
+        text: "Erro ao enviar logotipo.",
       });
     } finally {
       setUploadingLogo(false);
@@ -159,10 +156,10 @@ export default function TechnicalProfilePage() {
           text: `Assinatura PNG transparente verificada ("${res.original_filename}").`,
         });
       }
-    } catch (err) {
+    } catch {
       setSignatureStatus({
         type: "error",
-        text: err instanceof Error ? err.message : "Erro ao enviar assinatura PNG.",
+        text: "Erro ao enviar assinatura PNG.",
       });
     } finally {
       setUploadingSignature(false);
@@ -240,10 +237,10 @@ export default function TechnicalProfilePage() {
           text: "Perfil Técnico e identidade visual salvos! Todas as propostas, memoriais e pranchas usarão automaticamente estas configurações.",
         });
       }
-    } catch (err) {
+    } catch {
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Erro ao salvar o perfil técnico.",
+        text: "Erro ao salvar o perfil técnico.",
       });
     } finally {
       setSaving(false);
@@ -252,7 +249,7 @@ export default function TechnicalProfilePage() {
 
   const resolvedLogo = resolveAssetUrl(form.logo_url);
   const resolvedSignature = resolveAssetUrl(form.signature_url);
-  const isOnboardingMode = !loading && (!isComplete || Boolean(user && !user.profile_complete));
+  const isOnboardingMode = !loading && !loadFailed && (!isComplete || Boolean(user && !user.profile_complete));
   const empresaReady = Boolean(
     form.company_name.trim() && form.cnpj.trim() && form.phone.trim() && form.address.trim(),
   );
@@ -338,7 +335,7 @@ export default function TechnicalProfilePage() {
             <h1 className="font-sans text-2xl font-bold tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
               Meu Perfil Técnico
             </h1>
-            {!loading && (
+            {!loading && !loadFailed && (
               <Stamp
                 status={isComplete ? "pronto" : "pendencia"}
                 label={isComplete ? "Cadastro completo" : "Configuração pendente"}
@@ -468,6 +465,21 @@ export default function TechnicalProfilePage() {
         <div className="max-w-3xl">
           {user && <MarketingPreference key={user.usuario_id} />}
         </div>
+      ) : loadFailed ? (
+        <StatusAlert
+          severity="blocking"
+          title="Não foi possível carregar o perfil técnico"
+          description="Verifique sua conexão e tente novamente."
+          action={
+            <Button type="button" onClick={() => {
+              setLoading(true);
+              setLoadFailed(false);
+              setReloadKey((k) => k + 1);
+            }}>
+              Tentar novamente
+            </Button>
+          }
+        />
       ) : (
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="space-y-6 xl:col-span-8">
