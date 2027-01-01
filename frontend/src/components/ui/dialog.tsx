@@ -207,6 +207,19 @@ export function DialogFooter({
   );
 }
 
+/** Enter confirma só ação segura: nunca destrutiva, carregando ou sobre controle que já trata a tecla. */
+export function shouldConfirmOnEnter(event: {
+  key: string;
+  destructive?: boolean;
+  loading?: boolean;
+  targetTagName?: string;
+}): boolean {
+  if (event.key !== "Enter" || event.destructive || event.loading) return false;
+  return !["BUTTON", "INPUT", "TEXTAREA", "SELECT", "A"].includes(
+    (event.targetTagName ?? "").toUpperCase(),
+  );
+}
+
 export interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -234,23 +247,40 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} labelledBy={titleId} className="w-[min(460px,94vw)]">
+      <div
+        onKeyDown={(event) => {
+          if (
+            shouldConfirmOnEnter({
+              key: event.key,
+              destructive,
+              loading,
+              targetTagName: (event.target as HTMLElement).tagName,
+            })
+          ) {
+            event.preventDefault();
+            onConfirm();
+          }
+        }}
+      >
       <DialogHeader onClose={() => onOpenChange(false)}>
         <DialogTitle id={titleId}>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+        <Button type="button" variant="outline" autoFocus={destructive} onClick={() => onOpenChange(false)} disabled={loading}>
           {cancelLabel}
         </Button>
         <Button
           type="button"
           variant={destructive ? "destructive" : "navy"}
           loading={loading}
+          autoFocus={!destructive}
           onClick={onConfirm}
         >
           {confirmLabel}
         </Button>
       </DialogFooter>
+      </div>
     </Dialog>
   );
 }
