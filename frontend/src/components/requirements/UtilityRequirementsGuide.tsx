@@ -10,7 +10,6 @@ import {
   ClipboardCheck,
   Copy,
   ExternalLink,
-  Info,
   Loader2,
   Mail,
   Printer,
@@ -151,7 +150,6 @@ function buildPlainTextGuide(guide: GuiaExigenciasConcessionaria): string {
 
 function RequirementCard({ item }: { item: ItemExigenciaConcessionaria }) {
   const level = LEVEL_META[item.obrigatoriedade];
-  const primarySource = item.fontes[0];
 
   return (
     <article className="min-w-0 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 print:break-inside-avoid">
@@ -178,22 +176,16 @@ function RequirementCard({ item }: { item: ItemExigenciaConcessionaria }) {
         {item.quando_aplica}
       </p>
 
-      {primarySource && (
-        <p className="mt-2.5 break-words rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-2 font-mono text-[11px] leading-snug text-[var(--ink-muted)]">
-          {primarySource.norma} · {primarySource.versao} · {primarySource.item} ·{" "}
-          {primarySource.pagina}
-        </p>
-      )}
-
-      <details className="mt-2 text-xs">
-        <summary className="app-focus min-h-11 cursor-pointer rounded px-1 py-3 font-semibold text-[var(--link)]">
-          <span className="inline-flex items-center gap-1.5 align-middle">
-            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {item.fontes.length === 1
-                ? "Ver referência e link oficial (1 fonte)"
-                : `Ver referências e links oficiais (${item.fontes.length} fontes)`}
-            </span>
+      <details className="group mt-2 text-xs">
+        <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded px-1 py-2.5 font-semibold text-[var(--link)] [&::-webkit-details-marker]:hidden">
+          <ChevronDown
+            className="h-3.5 w-3.5 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
+          <span>
+            {item.fontes.length === 1
+              ? "Ver fonte oficial (1)"
+              : `Ver fontes oficiais (${item.fontes.length})`}
           </span>
         </summary>
         <ul className="mt-1 space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
@@ -404,13 +396,13 @@ export function UtilityRequirementsGuide({
   };
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-4">
       {/* Seletor de distribuidora */}
       <section
         aria-label="Selecionar distribuidora"
-        className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 print:hidden"
+        className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 print:hidden"
       >
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr] lg:items-end">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,320px)_1fr] lg:items-end">
           <div className="min-w-0 space-y-1.5">
             <label
               htmlFor="requirements-utility-search"
@@ -542,38 +534,29 @@ export function UtilityRequirementsGuide({
 
       {/* Guia validado */}
       {!loadingGuide && guide && guide.status === "validado_norma_oficial" && (
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-4">
           {/* Resumo da distribuidora + barra de ações */}
           <section
             aria-labelledby="guide-utility-heading"
-            className="space-y-4 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+            className="space-y-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4"
           >
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0 space-y-2">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="guide-utility-heading"
+                    className="break-words text-lg font-extrabold text-[var(--ink)] sm:text-xl"
+                  >
+                    {guide.distribuidora_nome}
+                  </h2>
                   <Badge variant="emerald">Validado em norma oficial</Badge>
                   <Badge variant="outline" className="font-mono">
                     {guide.distribuidora_codigo}
                   </Badge>
-                  {guide.data_validacao && (
-                    <span className="font-mono text-xs text-[var(--ink-muted)]">
-                      Verificado em {guide.data_validacao}
-                    </span>
-                  )}
                 </div>
 
-                <h2
-                  id="guide-utility-heading"
-                  className="break-words text-lg font-extrabold text-[var(--ink)] sm:text-2xl"
-                >
-                  {guide.distribuidora_nome}
-                </h2>
-
-                <p className="break-words text-sm font-medium text-[var(--ink)]">
-                  Escopo validado: {guide.escopo_validado}
-                </p>
-                <p className="break-words text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-                  {guide.aviso_honesto}
+                <p className="break-words text-xs font-medium text-[var(--ink-muted)] sm:text-sm">
+                  {guide.escopo_validado}
                 </p>
               </div>
 
@@ -612,52 +595,82 @@ export function UtilityRequirementsGuide({
               </p>
             )}
 
-            {/* Estado honesto do envio por e-mail */}
-            <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs sm:flex-row sm:items-start sm:gap-3 print:hidden">
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Mail className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
-                <Badge variant="outline">
-                  {guide.envio_email.disponivel ? "E-mail disponível" : "E-mail pendente"}
-                </Badge>
-              </div>
-              <p className="min-w-0 break-words leading-relaxed text-[var(--ink-muted)]">
-                {guide.envio_email.motivo}
-              </p>
-            </div>
+            {/* Detalhes normativos, validação e e-mail (recolhidos por padrão) */}
+            <details
+              data-testid="guide-norms-details"
+              className="group border-t border-[var(--border)] pt-1.5"
+            >
+              <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-1 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] sm:text-sm [&::-webkit-details-marker]:hidden">
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words leading-snug">
+                  Ver detalhes: normas oficiais ({guide.normas_base.length}), validação e envio por
+                  e-mail · {guide.envio_email.disponivel ? "E-mail disponível" : "E-mail pendente"}
+                </span>
+              </summary>
 
-            {/* Normas base */}
-            {guide.normas_base.length > 0 && (
-              <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                <p className="text-xs font-semibold text-[var(--ink-muted)]">
-                  Normas oficiais de referência deste módulo
-                </p>
-                <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {guide.normas_base.map((norma, idx) => (
-                    <li
-                      key={`${norma.norma}-${idx}`}
-                      className="min-w-0 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 text-xs"
-                    >
-                      <p className="break-words font-semibold text-[var(--ink)]">{norma.norma}</p>
-                      <p className="mt-0.5 break-words text-[var(--ink-muted)]">
-                        {norma.versao} · {norma.pagina}
-                      </p>
-                      {norma.url_oficial && (
-                        <a
-                          href={norma.url_oficial}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="app-focus mt-1 inline-flex min-h-8 items-center gap-1 rounded font-semibold text-[var(--link)] underline underline-offset-2"
+              <div className="mt-2 space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+                <div className="space-y-1">
+                  {guide.data_validacao && (
+                    <p className="font-mono text-[11px] text-[var(--ink-muted)]">
+                      Verificado em {guide.data_validacao}
+                    </p>
+                  )}
+                  <p className="break-words leading-relaxed text-[var(--ink-muted)]">
+                    {guide.aviso_honesto}
+                  </p>
+                </div>
+
+                {guide.normas_base.length > 0 && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-2.5">
+                    <p className="font-semibold text-[var(--ink)]">
+                      Normas oficiais de referência deste módulo
+                    </p>
+                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {guide.normas_base.map((norma, idx) => (
+                        <li
+                          key={`${norma.norma}-${idx}`}
+                          className="min-w-0 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
                         >
-                          Acessar fonte oficial
-                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          <span className="sr-only"> (abre em nova aba)</span>
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                          <p className="break-words font-semibold text-[var(--ink)]">
+                            {norma.norma}
+                          </p>
+                          <p className="mt-0.5 break-words text-[var(--ink-muted)]">
+                            {norma.versao} · {norma.pagina}
+                          </p>
+                          {norma.url_oficial && (
+                            <a
+                              href={norma.url_oficial}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="app-focus mt-1 inline-flex min-h-8 items-center gap-1 rounded font-semibold text-[var(--link)] underline underline-offset-2"
+                            >
+                              Acessar fonte oficial
+                              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span className="sr-only"> (abre em nova aba)</span>
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-2.5 sm:flex-row sm:items-start sm:gap-3 print:hidden">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Mail className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                    <Badge variant="outline">
+                      {guide.envio_email.disponivel ? "E-mail disponível" : "E-mail pendente"}
+                    </Badge>
+                  </div>
+                  <p className="min-w-0 break-words leading-relaxed text-[var(--ink-muted)]">
+                    {guide.envio_email.motivo}
+                  </p>
+                </div>
               </div>
-            )}
+            </details>
           </section>
 
           {/* Abas acessíveis (rolagem horizontal única em telas estreitas) */}
@@ -762,24 +775,18 @@ export function UtilityRequirementsGuide({
           {/* Pontos verificados sem previsão na norma oficial */}
           {guide.pontos_nao_previstos_na_norma.length > 0 && (
             <details
-              open
-              className="group rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 print:break-inside-avoid"
+              data-testid="guide-omitted-details"
+              className="group rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 print:break-inside-avoid"
             >
-              <summary className="app-focus flex min-h-11 cursor-pointer list-none items-start justify-between gap-2 rounded px-1 py-2 text-sm font-bold text-[var(--ink)] sm:text-base [&::-webkit-details-marker]:hidden">
-                <span className="flex min-w-0 items-start gap-2">
-                  <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber-700)]"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 break-words leading-snug">
-                    Pontos verificados sem previsão na norma oficial (
-                    {guide.pontos_nao_previstos_na_norma.length})
-                  </span>
-                </span>
+              <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-1 py-2 text-sm font-bold text-[var(--ink)] sm:text-base [&::-webkit-details-marker]:hidden">
                 <ChevronDown
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
+                <span className="min-w-0 break-words leading-snug">
+                  Pontos verificados sem previsão na norma oficial (
+                  {guide.pontos_nao_previstos_na_norma.length})
+                </span>
               </summary>
               <p className="mt-1 text-xs text-[var(--ink-muted)] sm:text-sm">
                 Os tópicos abaixo foram conferidos nas normas vigentes e intencionalmente não

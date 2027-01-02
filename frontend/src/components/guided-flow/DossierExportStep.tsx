@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Download,
   ExternalLink,
@@ -100,6 +101,9 @@ export function DossierExportStep({
     (d) => d.status_template !== "oficial_preenchido",
   );
   const nonApplicableSubs = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
+  const isCpflUtility =
+    (flow.manifesto.identidade.id ?? "").startsWith("cpfl/") ||
+    /cpfl/i.test(flow.utility_company);
 
   async function handleExport(kind: "zip" | "unified", mode: "estudo" | "pronto") {
     // Regra central 6.2: tentar exportar sem passar pela Revisão final (ou com stale/bloqueio) leva à Revisão final!
@@ -198,7 +202,7 @@ export function DossierExportStep({
         />
       )}
 
-      {/* Folha de Conferência e Capa Declarativa do Dossiê */}
+      {/* Dossiê de Homologação — foco em baixar arquivos e ver o estado de cada um */}
       <Card marks>
         <CardHeader className="relative z-10 border-b border-[var(--border)] pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -208,7 +212,7 @@ export function DossierExportStep({
                 Dossiê de Homologação — {flow.utility_company}
               </h2>
               <CardDescription className="mt-0.5 text-xs">
-                Folha de conferência declarando norma/revisão, escopo suportado, modelos não oficiais e itens não aplicáveis.
+                Confira o estado de cada arquivo e baixe o dossiê consolidado ou os documentos avulsos.
               </CardDescription>
             </div>
             <Stamp
@@ -224,51 +228,6 @@ export function DossierExportStep({
         </CardHeader>
 
         <CardContent className="relative z-10 space-y-5 p-5">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-4 text-xs">
-              <p className="font-semibold text-[var(--ink-muted)]">
-                Norma, revisão e escopo declarado
-              </p>
-              <p className="font-mono font-semibold text-[var(--ink)]">
-                {flow.manifesto.identidade.normas
-                  .map(normLabel)
-                  .join(" · ")}
-              </p>
-              <p className="text-[var(--ink-muted)]">
-                Ligações: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · Potência até{" "}
-                <span className="font-mono font-medium text-[var(--ink)]">
-                  {flow.manifesto.escopo.potencia_max_kw} kW
-                </span>
-              </p>
-              <p className="text-[var(--ink-muted)]">{flow.manifesto.identidade.promessa_honesta}</p>
-            </div>
-
-            <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-4 text-xs">
-              <p className="font-semibold text-[var(--ink-muted)]">
-                Transparência dos modelos e aplicabilidade
-              </p>
-              {flow.ess_review ? <p>{flow.ess_review.notice}</p> : nonOfficialDocs.length > 0 ? (
-                <p className="text-[var(--warning-text)]">
-                  <strong>Sem modelo oficial gerado pela plataforma:</strong>{" "}
-                  {nonOfficialDocs.map((d) => d.nome_oficial).join("; ")}.
-                </p>
-              ) : (
-                <p className="font-semibold text-[var(--success-text)]">
-                  Todos os modelos aplicáveis são oficiais e validados.
-                </p>
-              )}
-              {nonApplicableSubs.length > 0 && (
-                <p className="text-[var(--ink-muted)]">
-                  <strong>Não aplicáveis neste projeto:</strong>{" "}
-                  {nonApplicableSubs
-                    .map((s) => `${s.titulo} (${s.motivo_nao_aplicavel || "não aplicável"})`)
-                    .join("; ")}
-                  .
-                </p>
-              )}
-            </div>
-          </div>
-
           {/* Confirmação do RT e Botões de Exportação */}
           <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-4">
             <Checkbox
@@ -295,7 +254,12 @@ export function DossierExportStep({
             )}
 
             <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-              No projeto grátis, o dossiê exporta apenas arquivos em PDF (sem <span className="font-mono">.DXF</span>, Excel do memorial ou formulários editáveis <span className="font-mono">.xlsx/.xlsm/.docx</span>). Na CPFL, os Anexos E/F/G oficiais existem apenas em <span className="font-mono">.docx/.xlsx</span> e exigem projeto pago ou concessão.
+              No projeto grátis, o dossiê exporta apenas arquivos em PDF (sem <span className="font-mono">.DXF</span>, Excel do memorial ou formulários editáveis <span className="font-mono">.xlsx/.xlsm/.docx</span>).
+              {isCpflUtility && (
+                <>
+                  {" "}Na CPFL, os Anexos E/F/G oficiais existem apenas em <span className="font-mono">.docx/.xlsx</span> e exigem projeto pago ou concessão.
+                </>
+              )}
             </p>
 
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
@@ -308,7 +272,7 @@ export function DossierExportStep({
                     loading={exporting === "zip-pronto"}
                     disabled={Boolean(exporting)}
                     onClick={() => handleExport("zip", "pronto")}
-                    className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
+                    className="h-auto min-h-11 w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
                   >
                     {exporting !== "zip-pronto" && (
                       <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
@@ -322,7 +286,7 @@ export function DossierExportStep({
                     loading={exporting === "unified-pronto"}
                     disabled={Boolean(exporting)}
                     onClick={() => handleExport("unified", "pronto")}
-                    className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
+                    className="h-auto min-h-11 w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
                   >
                     {exporting !== "unified-pronto" && (
                       <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -339,7 +303,7 @@ export function DossierExportStep({
                 loading={exporting === "zip-estudo"}
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport("zip", "estudo")}
-                className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
+                className="h-auto min-h-11 w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
               >
                 {exporting !== "zip-estudo" && (
                   <Download className="h-4 w-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
@@ -354,7 +318,7 @@ export function DossierExportStep({
                 loading={exporting === "unified-estudo"}
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport("unified", "estudo")}
-                className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
+                className="h-auto min-h-11 w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
               >
                 {exporting !== "unified-estudo" && (
                   <FileText className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
@@ -494,19 +458,84 @@ export function DossierExportStep({
               </div>
             )
           )}
+
+          {/* Norma, escopo e transparência recolhidos atrás de "ver detalhes" */}
+          <details
+            data-testid="dossier-norm-details"
+            className="group rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70"
+          >
+            <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] [&::-webkit-details-marker]:hidden">
+              <ChevronDown
+                className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>
+                Ver detalhes de norma, escopo e transparência
+                {nonOfficialDocs.length > 0
+                  ? ` (${nonOfficialDocs.length} sem modelo oficial)`
+                  : nonApplicableSubs.length > 0
+                    ? ` (${nonApplicableSubs.length} não aplicável)`
+                    : ""}
+              </span>
+            </summary>
+            <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] p-3.5 md:grid-cols-2">
+              <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs">
+                <p className="font-semibold text-[var(--ink-muted)]">
+                  Norma, revisão e escopo declarado
+                </p>
+                <p className="font-mono font-semibold text-[var(--ink)]">
+                  {flow.manifesto.identidade.normas
+                    .map(normLabel)
+                    .join(" · ")}
+                </p>
+                <p className="text-[var(--ink-muted)]">
+                  Ligações: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · Potência até{" "}
+                  <span className="font-mono font-medium text-[var(--ink)]">
+                    {flow.manifesto.escopo.potencia_max_kw} kW
+                  </span>
+                </p>
+                <p className="text-[var(--ink-muted)]">{flow.manifesto.identidade.promessa_honesta}</p>
+              </div>
+
+              <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs">
+                <p className="font-semibold text-[var(--ink-muted)]">
+                  Transparência dos modelos e aplicabilidade
+                </p>
+                {flow.ess_review ? <p>{flow.ess_review.notice}</p> : nonOfficialDocs.length > 0 ? (
+                  <p className="text-[var(--warning-text)]">
+                    <strong>Sem modelo oficial gerado pela plataforma:</strong>{" "}
+                    {nonOfficialDocs.map((d) => d.nome_oficial).join("; ")}.
+                  </p>
+                ) : (
+                  <p className="font-semibold text-[var(--success-text)]">
+                    Todos os modelos aplicáveis são oficiais e validados.
+                  </p>
+                )}
+                {nonApplicableSubs.length > 0 && (
+                  <p className="text-[var(--ink-muted)]">
+                    <strong>Não aplicáveis neste projeto:</strong>{" "}
+                    {nonApplicableSubs
+                      .map((s) => `${s.titulo} (${s.motivo_nao_aplicavel || "não aplicável"})`)
+                      .join("; ")}
+                    .
+                  </p>
+                )}
+              </div>
+            </div>
+          </details>
         </CardContent>
       </Card>
 
-      {/* Instruções de Protocolo no Portal da Concessionária */}
+      {/* Instruções de Protocolo — acesso ao portal visível, passo a passo em detalhes */}
       <Card>
-        <CardHeader className="border-b border-[var(--border)] pb-3">
+        <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="font-sans text-base">
-                Instruções de Protocolo — {flow.manifesto.protocolo.canal_portal}
+                Protocolo — {flow.manifesto.protocolo.canal_portal}
               </CardTitle>
               <CardDescription className="text-xs">
-                Passos externos executados pelo integrador/RT após a geração do dossiê.
+                Passos externos executados pelo integrador/RT após baixar o dossiê.
               </CardDescription>
             </div>
             {flow.manifesto.protocolo.portal_url && (
@@ -524,29 +553,43 @@ export function DossierExportStep({
             )}
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-5 p-5 text-xs md:grid-cols-2">
-          <div className="space-y-1.5">
-            <p className="font-semibold text-[var(--ink)]">Ordem recomendada de upload</p>
-            <ol className="list-decimal space-y-1 pl-4 text-[var(--ink-muted)]">
-              {flow.manifesto.protocolo.ordem_upload.map((step, i) => (
-                <li key={i}>{step}</li>
-              ))}
-            </ol>
-          </div>
-          <div className="space-y-1.5">
-            <p className="font-semibold text-[var(--ink)]">Passos externos do integrador / RT</p>
-            <ul className="list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
-              {flow.manifesto.protocolo.passos_externos_integrador.map((step, i) => (
-                <li key={i}>{step}</li>
-              ))}
-            </ul>
-            <p className="pt-1.5 text-[11.5px] text-[var(--ink-muted)]">
-              <strong className="text-[var(--ink)]">Procuração:</strong>{" "}
-              {flow.applicant_is_holder
-                ? "Não aplicável neste projeto (solicitante é o próprio titular da UC)."
-                : flow.manifesto.protocolo.procuracao_regra}
-            </p>
-          </div>
+        <CardContent className="pt-0">
+          <details
+            data-testid="dossier-protocol-details"
+            className="group rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70"
+          >
+            <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] [&::-webkit-details-marker]:hidden">
+              <ChevronDown
+                className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Ver instruções de protocolo e ordem de upload</span>
+            </summary>
+            <div className="grid grid-cols-1 gap-5 border-t border-[var(--border)] p-4 text-xs md:grid-cols-2">
+              <div className="space-y-1.5">
+                <p className="font-semibold text-[var(--ink)]">Ordem recomendada de upload</p>
+                <ol className="list-decimal space-y-1 pl-4 text-[var(--ink-muted)]">
+                  {flow.manifesto.protocolo.ordem_upload.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-semibold text-[var(--ink)]">Passos externos do integrador / RT</p>
+                <ul className="list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
+                  {flow.manifesto.protocolo.passos_externos_integrador.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ul>
+                <p className="pt-1.5 text-[11.5px] text-[var(--ink-muted)]">
+                  <strong className="text-[var(--ink)]">Procuração:</strong>{" "}
+                  {flow.applicant_is_holder
+                    ? "Não aplicável neste projeto (solicitante é o próprio titular da UC)."
+                    : flow.manifesto.protocolo.procuracao_regra}
+                </p>
+              </div>
+            </div>
+          </details>
         </CardContent>
       </Card>
 

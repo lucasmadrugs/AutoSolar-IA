@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Download,
   ExternalLink,
   FileCheck2,
@@ -931,41 +932,39 @@ export function UtilityDocumentsStep({
         </div>
       )}
 
-      {/* Cabeçalho declarativo do módulo da concessionária (100% vindo do manifesto) */}
+      {/* Cabeçalho compacto focado na ação — normas, versão e escopo atrás de "ver detalhes" */}
       <Card className="border-[var(--border)] shadow-xs">
-        <CardHeader className="pb-3 border-b border-[var(--border)]">
+        <CardHeader className="border-b border-[var(--border)] pb-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1 basis-60">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="flex items-center gap-2 font-sans text-base font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]">
-                  <FileCheck2 className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                  <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
                   Documentos da Concessionária — {flow.manifesto.identidade.grupo}
                 </h2>
                 <Badge variant={modStatus.variant}>{modStatus.label}</Badge>
               </div>
               <CardDescription className="mt-1 text-xs">
-                {flow.manifesto.identidade.normas
-                  .map(normLabel)
-                  .join(" · ")}
+                Preencha o que falta, anexe os arquivos exigidos e siga para os diagramas.
               </CardDescription>
             </div>
-            <div className="text-right text-[11px] text-[var(--ink-muted)]">
-              <p className="font-semibold text-[var(--ink)]">
-                {flow.manifesto.escopo.ligacoes_suportadas.length > 0
-                  ? `Escopo: ${flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até ${flow.manifesto.escopo.potencia_max_kw} kW`
-                  : "Escopo: somente estudo (validação local pendente)"}
-              </p>
-              <p>{flow.manifesto.protocolo.canal_portal}</p>
-            </div>
+            {flow.manifesto.protocolo.portal_url && (
+              <Button asChild variant="outline" size="sm" className="min-h-11 shrink-0 text-xs">
+                <a
+                  href={flow.manifesto.protocolo.portal_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
+                  Abrir portal
+                  <span className="sr-only"> (abre em nova aba)</span>
+                </a>
+              </Button>
+            )}
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 space-y-4">
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink)] flex items-start gap-2">
-            <Info className="h-4 w-4 shrink-0 text-[var(--ink)] mt-0.5" aria-hidden="true" />
-            <span>{flow.manifesto.identidade.promessa_honesta}</span>
-          </div>
-
+        <CardContent className="space-y-4 p-4">
           {!isElektro && representationAndRateioNode}
 
           {!isElektro && dossier?.form_options && (
@@ -990,60 +989,89 @@ export function UtilityDocumentsStep({
           )}
 
           {!isElektro && (
-            <>
-              <div
-                className="flex flex-wrap gap-2 pt-1"
-                role="tablist"
-                aria-label="Subetapas de documentos"
-                onKeyDown={(e) => {
-                  const idx = applicableSubsteps.findIndex((s) => s.id === activeSub?.id);
-                  if (idx < 0) return;
-                  let nextIdx = -1;
-                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % applicableSubsteps.length;
-                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + applicableSubsteps.length) % applicableSubsteps.length;
-                  else if (e.key === "Home") nextIdx = 0;
-                  else if (e.key === "End") nextIdx = applicableSubsteps.length - 1;
-                  if (nextIdx >= 0) {
-                    e.preventDefault();
-                    const next = applicableSubsteps[nextIdx];
-                    handleSelectSubstep(next.id);
-                    document.getElementById(`substep-tab-${next.id}`)?.focus();
-                  }
-                }}
-              >
-                {applicableSubsteps.map((sub) => {
-                  const selected = activeSub?.id === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      id={`substep-tab-${sub.id}`}
-                      role="tab"
-                      type="button"
-                      tabIndex={selected ? 0 : -1}
-                      aria-selected={selected}
-                      aria-controls={`substep-panel-${sub.id}`}
-                      onClick={() => handleSelectSubstep(sub.id)}
-                      className={cn(
-                        "app-focus min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-                        selected
-                          ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-500)]",
-                      )}
-                    >
-                      <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
-                      {sub.titulo}
-                    </button>
-                  );
-                })}
-              </div>
+            <div
+              className="flex flex-wrap gap-2 pt-1"
+              role="tablist"
+              aria-label="Subetapas de documentos"
+              onKeyDown={(e) => {
+                const idx = applicableSubsteps.findIndex((s) => s.id === activeSub?.id);
+                if (idx < 0) return;
+                let nextIdx = -1;
+                if (e.key === "ArrowRight") nextIdx = (idx + 1) % applicableSubsteps.length;
+                else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + applicableSubsteps.length) % applicableSubsteps.length;
+                else if (e.key === "Home") nextIdx = 0;
+                else if (e.key === "End") nextIdx = applicableSubsteps.length - 1;
+                if (nextIdx >= 0) {
+                  e.preventDefault();
+                  const next = applicableSubsteps[nextIdx];
+                  handleSelectSubstep(next.id);
+                  document.getElementById(`substep-tab-${next.id}`)?.focus();
+                }
+              }}
+            >
+              {applicableSubsteps.map((sub) => {
+                const selected = activeSub?.id === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    id={`substep-tab-${sub.id}`}
+                    role="tab"
+                    type="button"
+                    tabIndex={selected ? 0 : -1}
+                    aria-selected={selected}
+                    aria-controls={`substep-panel-${sub.id}`}
+                    onClick={() => handleSelectSubstep(sub.id)}
+                    className={cn(
+                      "app-focus min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                      selected
+                        ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-500)]",
+                    )}
+                  >
+                    <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
+                    {sub.titulo}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
+          <details
+            data-testid="docs-norm-details"
+            className="group rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/70"
+          >
+            <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] [&::-webkit-details-marker]:hidden">
+              <ChevronDown
+                className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Ver detalhes técnicos, norma e escopo</span>
+            </summary>
+            <div className="space-y-3 border-t border-[var(--border)] p-3.5 text-xs">
+              <div className="flex flex-col gap-1 text-[var(--ink-muted)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <p className="font-mono font-semibold text-[var(--ink)]">
+                  {flow.manifesto.identidade.normas.map(normLabel).join(" · ")}
+                </p>
+                <p className="font-semibold text-[var(--ink)]">
+                  {flow.manifesto.escopo.ligacoes_suportadas.length > 0
+                    ? `Escopo: ${flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até ${flow.manifesto.escopo.potencia_max_kw} kW`
+                    : "Escopo: somente estudo (validação local pendente)"}
+                  {flow.manifesto.protocolo.canal_portal
+                    ? ` · ${flow.manifesto.protocolo.canal_portal}`
+                    : ""}
+                </p>
+              </div>
+              <div className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[var(--ink)]">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+                <span>{flow.manifesto.identidade.promessa_honesta}</span>
+              </div>
               {nonApplicableSubsteps.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-                  <span className="font-semibold">Não aplicáveis neste projeto:</span>
+                  <span className="font-semibold text-[var(--ink)]">Não aplicáveis neste projeto:</span>
                   {nonApplicableSubsteps.map((sub) => (
                     <span
                       key={sub.id}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5"
                     >
                       <span className="font-mono">{sub.codigo}</span> {sub.titulo}
                       {sub.motivo_nao_aplicavel ? ` (${sub.motivo_nao_aplicavel})` : ""}
@@ -1051,8 +1079,8 @@ export function UtilityDocumentsStep({
                   ))}
                 </div>
               )}
-            </>
-          )}
+            </div>
+          </details>
         </CardContent>
       </Card>
 
@@ -1110,17 +1138,12 @@ export function UtilityDocumentsStep({
           className="border-[var(--border)] shadow-xs"
         >
           <CardHeader className="border-b border-[var(--border)] pb-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <CardTitle className="text-base">
-                  <span className="font-mono text-[var(--amber-700)] mr-2">{activeSub.codigo}</span>
-                  {activeSub.titulo}
-                </CardTitle>
-                <CardDescription className="mt-1 text-xs">{activeSub.descricao}</CardDescription>
-              </div>
-              <Badge variant="outline" className="bg-[var(--surface-subtle)] text-[11px]">
-                Aplicável: {activeSub.quando_se_aplica}
-              </Badge>
+            <div>
+              <CardTitle className="text-base">
+                <span className="mr-2 font-mono text-[var(--amber-700)]">{activeSub.codigo}</span>
+                {activeSub.titulo}
+              </CardTitle>
+              <CardDescription className="mt-1 text-xs">{activeSub.descricao}</CardDescription>
             </div>
           </CardHeader>
 
@@ -1143,7 +1166,7 @@ export function UtilityDocumentsStep({
                         className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3.5 space-y-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <Label htmlFor={fieldId} className="text-xs font-bold text-[var(--ink)]">
+                          <Label htmlFor={fieldId} title={campo.norma_ref} className="text-xs font-bold text-[var(--ink)]">
                             {campo.rotulo}
                           </Label>
                           <div className="flex flex-wrap items-center gap-1">
@@ -1251,10 +1274,9 @@ export function UtilityDocumentsStep({
                             {err}
                           </p>
                         )}
-                        <p className="text-[10.5px] text-[var(--ink-muted)]">
-                          {campo.dica ? `${campo.dica} · ` : ""}
-                          <span className="font-mono">{campo.norma_ref}</span>
-                        </p>
+                        {campo.dica && (
+                          <p className="text-[11px] text-[var(--ink-muted)]">{campo.dica}</p>
+                        )}
                       </div>
                     );
                   })}
@@ -1279,7 +1301,7 @@ export function UtilityDocumentsStep({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <FileText className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
+                            <FileText className="h-4 w-4 shrink-0 text-[var(--ink)]" aria-hidden="true" />
                             <p
                               id={`doc-checklist-item-${documento.id}`}
                               tabIndex={-1}
@@ -1307,19 +1329,9 @@ export function UtilityDocumentsStep({
                               </Badge>
                             )}
                           </div>
-                          <p className="text-xs text-[var(--ink-muted)]">
-                            Saída esperada:{" "}
-                            <strong className="text-[var(--ink)]">
-                              {formatDocumentDisplayName(documento.nome_arquivo_saida, documento.nome_oficial)}
-                            </strong>{" "}
-                            · {documento.norma_ref}
-                          </p>
-                          <p className="text-[11px] text-[var(--ink-muted)]">
-                            <strong>Assinatura:</strong> {documento.assinatura_exigida}
-                          </p>
-                          {documento.nao_substitui.length > 0 && (
+                          {!aplicavel && motivo_nao_aplicavel && (
                             <p className="text-[11px] text-[var(--ink-muted)]">
-                              Não substitui: {documento.nao_substitui.join(", ")}.
+                              Não aplicável neste projeto: {motivo_nao_aplicavel}.
                             </p>
                           )}
                         </div>
@@ -1348,17 +1360,38 @@ export function UtilityDocumentsStep({
                         )}
                       </div>
 
-                      {documento.declaracao_ausencia && (
-                        <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)]/70 px-3 py-2 text-[11px] text-[var(--warning-text)]">
-                          {documento.declaracao_ausencia}
+                      <details className="group rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/60">
+                        <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] [&::-webkit-details-marker]:hidden">
+                          <ChevronDown
+                            className="h-3.5 w-3.5 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Ver detalhes do documento
+                            {documento.declaracao_ausencia ? " · sem modelo oficial" : ""}
+                          </span>
+                        </summary>
+                        <div className="space-y-1.5 border-t border-[var(--border)] px-3 py-2.5 text-[11.5px] text-[var(--ink-muted)]">
+                          <p>
+                            Saída esperada:{" "}
+                            <strong className="text-[var(--ink)]">
+                              {formatDocumentDisplayName(documento.nome_arquivo_saida, documento.nome_oficial)}
+                            </strong>{" "}
+                            · <span className="font-mono">{documento.norma_ref}</span>
+                          </p>
+                          <p>
+                            <strong className="text-[var(--ink)]">Assinatura:</strong> {documento.assinatura_exigida}
+                          </p>
+                          {documento.nao_substitui.length > 0 && (
+                            <p>Não substitui: {documento.nao_substitui.join(", ")}.</p>
+                          )}
+                          {documento.declaracao_ausencia && (
+                            <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)]/70 px-3 py-2 text-[var(--warning-text)]">
+                              {documento.declaracao_ausencia}
+                            </div>
+                          )}
                         </div>
-                      )}
-
-                      {!aplicavel && motivo_nao_aplicavel && (
-                        <p className="text-[11px] text-[var(--ink-muted)]">
-                          Não aplicável neste projeto: {motivo_nao_aplicavel}.
-                        </p>
-                      )}
+                      </details>
                     </div>
                   ))}
                 </div>
@@ -1462,29 +1495,45 @@ export function UtilityDocumentsStep({
               </div>
             )}
 
-            {activeSub.observacoes_norma.length > 0 && (
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                  Observações da norma ({flow.manifesto.identidade.grupo})
-                </p>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--ink)]">
-                  {activeSub.observacoes_norma.map((obs, idx) => (
-                    <li key={idx}>{obs}</li>
-                  ))}
-                </ul>
-                {flow.manifesto.protocolo.portal_url && (
-                  <a
-                    href={flow.manifesto.protocolo.portal_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="app-focus inline-flex min-h-11 items-center gap-1 rounded px-1 pt-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] sm:min-h-9"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    Abrir portal da distribuidora
-                    <span className="sr-only"> (abre em nova aba)</span>
-                  </a>
-                )}
-              </div>
+            {(activeSub.quando_se_aplica || activeSub.observacoes_norma.length > 0) && (
+              <details
+                data-testid="docs-substep-norm-details"
+                className="group rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/70"
+              >
+                <summary className="app-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] [&::-webkit-details-marker]:hidden">
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 -rotate-90 text-[var(--ink-muted)] transition-transform group-open:rotate-0 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                  <span>Ver detalhes e observações da norma</span>
+                </summary>
+                <div className="space-y-2 border-t border-[var(--border)] p-3.5 text-xs">
+                  {activeSub.quando_se_aplica && (
+                    <p className="text-[var(--ink-muted)]">
+                      <strong className="text-[var(--ink)]">Aplicável:</strong> {activeSub.quando_se_aplica}
+                    </p>
+                  )}
+                  {activeSub.observacoes_norma.length > 0 && (
+                    <ul className="list-disc space-y-1 pl-4 text-[var(--ink)]">
+                      {activeSub.observacoes_norma.map((obs, idx) => (
+                        <li key={idx}>{obs}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {flow.manifesto.protocolo.portal_url && (
+                    <a
+                      href={flow.manifesto.protocolo.portal_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="app-focus inline-flex min-h-11 items-center gap-1 rounded px-1 pt-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] sm:min-h-9"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      Abrir portal da distribuidora
+                      <span className="sr-only"> (abre em nova aba)</span>
+                    </a>
+                  )}
+                </div>
+              </details>
             )}
           </CardContent>
         </Card>

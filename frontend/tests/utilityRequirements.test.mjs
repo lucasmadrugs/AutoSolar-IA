@@ -569,8 +569,23 @@ test("UtilityRequirementsGuide · troca isolada, teclado, axe claro/escuro e mob
     assert.match(cpflText, /Validado em norma oficial/);
     assert.match(cpflText, /E-mail pendente/);
     assert.ok(!/Enviar por e-mail|Enviar e-mail/i.test(cpflText));
-    assert.match(cpflText, /Relatório fotográfico formal/);
-    assert.match(cpflText, /Vídeo de ensaio anti-ilhamento/);
+
+    // Detalhes de normas e tópicos omitidos começam recolhidos (foco nas fases e itens)
+    const cpflNormDetails = page.locator('[data-testid="guide-norms-details"]');
+    const cpflOmittedDetails = page.locator('[data-testid="guide-omitted-details"]');
+    assert.equal(await cpflNormDetails.getAttribute("open"), null);
+    assert.equal(await cpflOmittedDetails.getAttribute("open"), null);
+    const tabsBox = await page.locator('[role="tablist"]').boundingBox();
+    assert.ok(tabsBox && tabsBox.y < 520, `Abas de fase muito abaixo da dobra: y=${tabsBox?.y}`);
+
+    await cpflNormDetails.locator("summary").click();
+    assert.notEqual(await cpflNormDetails.getAttribute("open"), null);
+    await cpflOmittedDetails.locator("summary").click();
+    assert.notEqual(await cpflOmittedDetails.getAttribute("open"), null);
+    const cpflExpandedText = await page.locator("main").innerText();
+    assert.match(cpflExpandedText, /Relatório fotográfico formal/);
+    assert.match(cpflExpandedText, /Vídeo de ensaio anti-ilhamento/);
+    assert.match(cpflExpandedText, /remetente\/domínio/);
 
     // Navegação por teclado nas abas
     const tabAntes = page.locator("#tab-antes_comprar_instalar");
@@ -602,13 +617,25 @@ test("UtilityRequirementsGuide · troca isolada, teclado, axe claro/escuro e mob
       await page.screenshot({ path: `${evidenceDir}/cpfl_dark.png`, fullPage: true });
     }
 
-    // 3. Troca para Enel SP via chip rápido — zero resíduo CPFL
+    // 3. Troca para Enel SP via chip rápido — zero resíduo CPFL (recolhido e expandido)
     await setTheme("light");
     await page.getByRole("button", { name: "Enel SP" }).click();
     await page.getByRole("heading", { name: "Enel SP" }).waitFor();
     const enelBody = await page.locator("main").innerText();
     for (const leaked of ["GED 15303", "13 × 13", "Lins"]) {
       assert.ok(!enelBody.includes(leaked), `Resíduo CPFL "${leaked}" visível em Enel SP`);
+    }
+    const enelNormDetails = page.locator('[data-testid="guide-norms-details"]');
+    if ((await enelNormDetails.getAttribute("open")) === null) {
+      await enelNormDetails.locator("summary").click();
+    }
+    const enelOmittedDetails = page.locator('[data-testid="guide-omitted-details"]');
+    if ((await enelOmittedDetails.getAttribute("open")) === null) {
+      await enelOmittedDetails.locator("summary").click();
+    }
+    const enelExpanded = await page.locator("main").innerText();
+    for (const leaked of ["GED 15303", "13 × 13", "Lins"]) {
+      assert.ok(!enelExpanded.includes(leaked), `Resíduo CPFL "${leaked}" após expandir Enel SP`);
     }
     await page.locator("#tab-instalacao").click();
     const enelInstText = await page.locator("main").innerText();

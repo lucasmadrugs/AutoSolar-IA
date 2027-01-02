@@ -3,7 +3,7 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { UtilityRequirementsGuide } from "@/components/requirements/UtilityRequirementsGuide";
 import { Button } from "@/components/ui/button";
@@ -20,20 +20,15 @@ function ExigenciasPageContent() {
   const projectId = safeProjectId(searchParams.get("projeto"));
 
   return (
-    <div className="mx-auto w-full max-w-[1380px] space-y-5 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+    <div className="mx-auto w-full max-w-[1380px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
-            <span>Guia normativo por distribuidora</span>
-          </div>
+        <div className="min-w-0 space-y-1">
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
             O que a concessionária exige
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-[var(--ink-muted)]">
-            Lista objetiva do que conferir antes de comprar e instalar, durante a execução e
-            para pedir vistoria. Cada item cita a norma oficial vigente do módulo ativo — nada é
-            importado de outra concessionária.
+            Confira o que exigir antes de comprar, na instalação e na vistoria — somente da
+            distribuidora selecionada.
           </p>
         </div>
 

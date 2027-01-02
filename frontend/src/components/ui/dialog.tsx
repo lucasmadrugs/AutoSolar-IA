@@ -99,6 +99,7 @@ export function Dialog({
       className={cn(
         "t-dialog surface-glass-dialog w-[min(560px,94vw)] max-h-[92dvh] max-w-none",
         className,
+        "[&:not([open])]:hidden [&:not([open])]:pointer-events-none",
       )}
       onCancel={(e) => {
         e.preventDefault();
@@ -180,12 +181,29 @@ export function DialogDescription({
 
 export function DialogBody({
   className,
+  tabIndex,
+  ariaLabel,
   children,
 }: {
   className?: string;
+  tabIndex?: number;
+  ariaLabel?: string;
   children: React.ReactNode;
 }) {
-  return <div className={cn("min-h-0 flex-1 overflow-y-auto px-6 py-5", className)}>{children}</div>;
+  return (
+    <div
+      tabIndex={tabIndex}
+      role={ariaLabel ? "region" : undefined}
+      aria-label={ariaLabel}
+      className={cn(
+        "min-h-0 flex-1 overflow-y-auto px-6 py-5",
+        tabIndex !== undefined && "app-focus",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function DialogFooter({

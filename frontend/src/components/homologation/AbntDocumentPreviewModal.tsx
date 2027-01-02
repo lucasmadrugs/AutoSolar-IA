@@ -486,7 +486,7 @@ export function AbntDocumentPreviewModal({
       open={open}
       onOpenChange={handleOpenChange}
       labelledBy="abnt-preview-dialog-title"
-      className="flex w-[min(960px,96vw)] flex-col overflow-hidden"
+      className="w-[min(960px,96vw)] overflow-hidden"
     >
       <DialogHeader onClose={() => handleOpenChange(false)}>
         <DialogTitle id="abnt-preview-dialog-title" className="flex items-center gap-2">
@@ -556,7 +556,7 @@ export function AbntDocumentPreviewModal({
         }
       />
 
-      <DialogBody className="p-0">
+      <DialogBody tabIndex={0} ariaLabel="Conteúdo da prévia documental" className="p-0">
         <div
           id={`abnt-panel-${activeDoc}`}
           role="tabpanel"
