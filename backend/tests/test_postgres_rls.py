@@ -26,7 +26,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 19):
+            for number in range(4, 20):
                 scripts = list(root.glob(f"{number:03d}_*.sql"))
                 assert len(scripts) == 1, f"Migração {number:03d} ausente ou duplicada"
                 conn.execute(text(scripts[0].read_text()))
@@ -790,3 +790,16 @@ def test_project_review_postgres_api_and_rls(engine, monkeypatch):
                 with pytest.raises(DBAPIError, match="row-level security"):
                     db.flush()
                 db.rollback()
+
+
+def test_statement_timeout_scoped_to_tenant_transaction(engine, monkeypatch):
+    monkeypatch.setattr(database.settings, "db_tenant_statement_timeout_ms", 12345)
+    with engine.connect() as conn:
+        with conn.begin():
+            conn.exec_driver_sql("SET LOCAL statement_timeout = 0")
+            database._set_tenant(conn, "teste", "admin")
+            assert conn.exec_driver_sql("SHOW statement_timeout").scalar_one() == "12345ms"
+        with conn.begin():
+            conn.exec_driver_sql("SET LOCAL statement_timeout = '2s'")
+            database._set_tenant(conn, "teste", "admin")
+            assert conn.exec_driver_sql("SHOW statement_timeout").scalar_one() == "2s"
