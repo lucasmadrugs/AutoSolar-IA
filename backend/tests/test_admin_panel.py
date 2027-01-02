@@ -952,7 +952,7 @@ def test_admin_panel_postgres_rls_and_read_only_transaction(monkeypatch):
         database.init_db()
         sql_root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with pg_engine.begin() as conn:
-            for num in range(4, 19):
+            for num in range(4, 20):
                 scripts = list(sql_root.glob(f"{num:03d}_*.sql"))
                 assert len(scripts) == 1, f"Migração {num:03d} ausente ou duplicada"
                 conn.execute(text(scripts[0].read_text(encoding="utf-8")))

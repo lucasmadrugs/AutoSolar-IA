@@ -11,6 +11,8 @@ Plataforma SaaS completa projetada para integradores de energia solar no Brasil,
 
 Para testar a jornada sem dados reais, use o [seed local de homologação](docs/seed-homologacao.md).
 
+Para acompanhar o gasto dos provedores, consulte [alertas e tetos operacionais](docs/operacao/gastos.md).
+
 ## Stack Tecnológica
 
 - **Frontend (`/frontend`):** Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn/UI e Lucide Icons.

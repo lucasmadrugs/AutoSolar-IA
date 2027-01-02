@@ -21,6 +21,11 @@ class Settings(BaseSettings):
 
     # Banco de dados: SQLite local gratuito por padrão; PostgreSQL (Supabase/Neon/RDS) via DATABASE_URL
     database_url: str = Field(default=f"sqlite:///{(BACKEND_ROOT / 'autosolar.db').as_posix()}", repr=False, exclude=True)
+    db_pool_size: int = Field(10, ge=1, le=100)
+    db_max_overflow: int = Field(20, ge=0, le=100)
+    db_pool_timeout_seconds: int = Field(30, ge=1, le=120)
+    db_connect_timeout_seconds: int = Field(10, ge=2, le=120)
+    db_tenant_statement_timeout_ms: int = Field(30000, ge=1, le=300000)
     upload_dir: str = str(BACKEND_ROOT / "uploads")
     private_storage_dir: str = str(BACKEND_ROOT / "private_storage")
     equipment_assets_dir: str = str(BACKEND_ROOT / "assets" / "equipamentos")
