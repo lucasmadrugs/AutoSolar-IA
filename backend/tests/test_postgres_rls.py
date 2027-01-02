@@ -803,3 +803,113 @@ def test_statement_timeout_scoped_to_tenant_transaction(engine, monkeypatch):
             conn.exec_driver_sql("SET LOCAL statement_timeout = '2s'")
             database._set_tenant(conn, "teste", "admin")
             assert conn.exec_driver_sql("SHOW statement_timeout").scalar_one() == "2s"
+
+
+@pytest.fixture
+def local_data_api_engine(request):
+    # Antes de init_db, inclusive das migrations da fixture compartilhada.
+    from sqlalchemy.engine import make_url
+
+    url = make_url(database.normalize_database_url(os.environ["AUTOSOLAR_TEST_POSTGRES_URL"]))
+    if url.host != "127.0.0.1" or url.query or url.database != "postgres":
+        pytest.fail("Data API exige o PostgreSQL descartável local da suíte")
+    return request.getfixturevalue("engine")
+
+
+def test_data_api_denied(local_data_api_engine):
+    """Dois papéis reais, banco local, Storage sintético. Tudo sofre rollback."""
+    policy = Path(__file__).resolve().parents[1] / "security/data_api.sql"
+    with local_data_api_engine.connect() as conn:
+        run = conn.exec_driver_sql
+
+        def denied(statement):
+            with pytest.raises(DBAPIError) as error, conn.begin_nested():
+                run(statement)
+            assert error.value.orig.sqlstate == "42501", statement
+
+        # Controle positivo: os papéis inicialmente conseguem ler e gravar.
+        run("""
+            CREATE ROLE anon NOLOGIN;
+            CREATE ROLE authenticated NOLOGIN;
+            CREATE SCHEMA storage;
+            GRANT USAGE ON SCHEMA storage, public TO anon, authenticated;
+            CREATE TABLE storage.buckets (id text PRIMARY KEY, public boolean NOT NULL);
+            CREATE TABLE storage.objects (id text PRIMARY KEY, bucket_id text);
+            INSERT INTO storage.buckets VALUES ('autosolar-private', false);
+            INSERT INTO storage.objects VALUES ('fixture', 'autosolar-private');
+            CREATE TABLE public.probe (id text);
+            INSERT INTO public.probe VALUES ('fixture');
+            CREATE VIEW public.probe_view AS SELECT * FROM public.probe;
+            CREATE FUNCTION public.probe_read() RETURNS text LANGUAGE sql SECURITY DEFINER
+                AS 'SELECT id FROM public.probe LIMIT 1';
+            CREATE FUNCTION public.probe_write() RETURNS void LANGUAGE sql SECURITY DEFINER
+                AS 'DELETE FROM public.probe';
+            GRANT ALL ON ALL TABLES IN SCHEMA public, storage TO PUBLIC, anon, authenticated;
+            GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO PUBLIC, anon, authenticated;
+            GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO PUBLIC, anon, authenticated;
+        """)
+        for role in ("anon", "authenticated"):
+            with conn.begin_nested() as control:
+                run(f"SET LOCAL ROLE {role}")
+                assert run("SELECT public.probe_read()").scalar_one() == "fixture"
+                assert run("SELECT id FROM public.probe_view").scalar_one() == "fixture"
+                assert run("SELECT id FROM storage.objects").scalar_one() == "fixture"
+                assert run("DELETE FROM storage.objects").rowcount == 1
+                run("SELECT public.probe_write()")
+                assert run("SELECT count(*) FROM public.probe").scalar_one() == 0
+                control.rollback()
+
+        # A sentinela pública não pode passar silenciosamente.
+        with pytest.raises(DBAPIError, match="Bucket público"), conn.begin_nested():
+            run("UPDATE storage.buckets SET public = true")
+            conn.execute(text(policy.read_text(encoding="utf-8")))
+        for _ in range(2):
+            conn.execute(text(policy.read_text(encoding="utf-8")))
+
+        relations = run("""
+            SELECT c.oid, format('%%I.%%I', n.nspname, c.relname), c.relkind,
+                   c.relrowsecurity, c.relforcerowsecurity,
+                   (SELECT quote_ident(attname) FROM pg_attribute WHERE attrelid=c.oid
+                    AND attnum > 0 AND NOT attisdropped ORDER BY attnum LIMIT 1)
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname IN ('public','storage') AND c.relkind IN ('r','p','v')
+        """).all()
+        assert {'public.projects', 'public.probe_view', 'storage.objects', 'storage.buckets'} <= {
+            row[1] for row in relations
+        }
+        for role in ("anon", "authenticated"):
+            run(f"SET LOCAL ROLE {role}")
+            assert run("SELECT current_user").scalar_one() == role
+            for oid, name, kind, enabled, forced, col in relations:
+                if kind != "v":
+                    assert enabled and forced, name
+                assert not run("""
+                    SELECT has_table_privilege(%s::oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                        OR has_any_column_privilege(%s::oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+                """, (oid, oid)).scalar_one(), name
+                denied(f"SELECT * FROM {name}")
+                denied(f"INSERT INTO {name} DEFAULT VALUES")
+                denied(f"UPDATE {name} SET {col} = DEFAULT")
+                denied(f"DELETE FROM {name}")
+            assert not run("""
+                SELECT oid::regprocedure FROM pg_proc WHERE pronamespace='public'::regnamespace
+                AND has_function_privilege(oid,'EXECUTE')
+            """).all()
+            denied("SELECT public.probe_read()")
+            denied("SELECT public.probe_write()")
+            denied("SELECT nextval('public.autosolar_project_code_seq')")
+            run("RESET ROLE")
+        assert run("SELECT id FROM public.probe").scalar_one() == "fixture"
+        assert run("SELECT id FROM storage.objects").scalar_one() == "fixture"
+
+        # Isole a segunda barreira: ACL reaberta e política permissiva simulada.
+        for name in ("public.probe", "storage.objects", "storage.buckets"):
+            run(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {name} TO anon, authenticated")
+            run(f"CREATE POLICY wide_open ON {name} USING (true) WITH CHECK (true)")
+            for role in ("anon", "authenticated"):
+                run(f"SET LOCAL ROLE {role}")
+                assert not run(f"SELECT * FROM {name}").all()
+                assert run(f"UPDATE {name} SET id = 'changed'").rowcount == 0
+                assert run(f"DELETE FROM {name}").rowcount == 0
+                denied(f"INSERT INTO {name} (id) VALUES ('blocked')")
+                run("RESET ROLE")
