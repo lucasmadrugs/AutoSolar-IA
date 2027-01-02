@@ -64,7 +64,7 @@ export function PrivacyRights({ userId }: { userId: string }) {
   }
 
   return (
-    <section className="max-w-3xl space-y-5 text-sm leading-relaxed text-[var(--ink)]">
+    <section className="w-full space-y-5 text-sm leading-relaxed text-[var(--ink)]">
       <Card>
         <CardHeader>
           <CardTitle>Seus dados</CardTitle>

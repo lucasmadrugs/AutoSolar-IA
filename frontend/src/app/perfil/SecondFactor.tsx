@@ -44,7 +44,7 @@ export function SecondFactor() {
   }
 
   return (
-    <section className="surface-sheet max-w-2xl space-y-4 p-6 text-sm text-[var(--ink)]">
+    <section className="surface-sheet w-full space-y-4 p-6 text-sm text-[var(--ink)]">
       <h2 className="text-lg font-semibold">Verificação em duas etapas</h2>
       {error && <p role="alert">{error}</p>}
       {!status && !error && <p role="status">Consultando segurança da conta…</p>}

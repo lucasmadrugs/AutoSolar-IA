@@ -436,6 +436,8 @@ const mockHarness = `
     installed_address: "Rua Teste, 100 - Centro, Campinas/SP",
     consumption_history: Array.from({ length: 12 }, (_, i) => ({ month: \`M\${i + 1}\`, kwh: 550 + i * 10 })),
     sizing_details: {
+      selected_module_doc_id: "mod-1",
+      selected_inverter_doc_id: "inv-1",
       module_brand: "Canadian Solar",
       module_model: "CS6W-550MS",
       module_power_w: 550,
@@ -1103,6 +1105,20 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
 
     // 5. CompleteSizingTab non-nested cards
     await openView("sizing", "light", { width: 1280, height: 800 });
+    const moduleSearch = page.locator("#search-module-input");
+    const brand = page.locator("#filter-module-brand");
+    await moduleSearch.fill("CS6W");
+    await brand.selectOption("Canadian Solar");
+    const selectedModule = page.locator("#module-card-mod-1 button[aria-pressed=true]");
+    await selectedModule.waitFor();
+    await page.getByRole("button", { name: "Grade", exact: true }).click();
+    assert.equal(await moduleSearch.inputValue(), "CS6W");
+    assert.equal(await brand.inputValue(), "Canadian Solar");
+    assert.equal(await selectedModule.count(), 1);
+    await page.getByRole("button", { name: "2. Inversores" }).click();
+    await page.getByRole("button", { name: "Grade", pressed: true }).waitFor();
+    await page.getByRole("button", { name: "Lista", exact: true }).click();
+    assert.equal(await page.locator("#inverter-card-inv-1 button[aria-pressed=true]").count(), 1);
     const nestedButtons = await page.evaluate(() =>
       document.querySelectorAll('[role="button"] button, button button').length,
     );
