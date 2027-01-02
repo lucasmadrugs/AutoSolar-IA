@@ -291,8 +291,10 @@ def _build_engine():
         url,
         pool_pre_ping=True,
         hide_parameters=True,
-        pool_size=10,
-        max_overflow=20,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout_seconds,
+        connect_args={"connect_timeout": settings.db_connect_timeout_seconds},
         future=True,
     )
 
@@ -319,8 +321,12 @@ def _set_tenant(connection, tenant: str, role: str, platform_role: str = "", use
         "SELECT set_config('app.current_integrador_id', :tenant, true), "
         "set_config('app.current_user_role', :role, true), "
         "set_config('app.current_user_id', :user_id, true), "
-        "set_config('app.current_platform_role', :platform_role, true)"
-    ), {"tenant": tenant, "role": role, "user_id": user_id, "platform_role": platform_role or ""})
+        "set_config('app.current_platform_role', :platform_role, true), "
+        # Limite local à transação, preservando eventual limite menor do servidor.
+        "set_config('statement_timeout', least(nullif(extract(epoch from "
+        "current_setting('statement_timeout')::interval) * 1000, 0)::bigint, :limit_ms)::text, true)"
+    ), {"tenant": tenant, "role": role, "user_id": user_id, "platform_role": platform_role or "",
+         "limit_ms": settings.db_tenant_statement_timeout_ms})
 
 
 def _restore_tenant(db, transaction, connection) -> None:

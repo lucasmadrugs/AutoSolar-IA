@@ -4,7 +4,12 @@ from __future__ import annotations
 from typing import Any
 
 from . import cemig, cpfl, edp_sp, enel_sp, energisa, equatorial, neoenergia
-from .manifest import ManifestoModulo, build_generic_fallback_manifest
+from .manifest import (
+    GuiaExigenciasConcessionaria,
+    ManifestoModulo,
+    build_generic_fallback_manifest,
+    build_pending_requirements_guide,
+)
 
 MODULES: tuple[Any, ...] = (energisa, cpfl, enel_sp, edp_sp, neoenergia, cemig, equatorial)
 
@@ -72,3 +77,64 @@ def manifest_for(name: str | None, fallback_rule: Any = None) -> ManifestoModulo
     if fallback_rule is not None:
         return build_generic_fallback_manifest(fallback_rule)
     return None
+
+
+def requirements_guide_for(
+    name: str | None,
+    fallback_rule: Any = None,
+) -> GuiaExigenciasConcessionaria | None:
+    """Retorna o guia de exigências da distribuidora, sem importar regras de outra concessionária."""
+    if not name or not name.strip():
+        return None
+    cleaned = name.strip()
+    canonical = BY_CODE.get(cleaned.upper(), cleaned)
+    module = BY_NAME.get(canonical)
+    if module is not None:
+        code = module.CODES[canonical]
+        if hasattr(module, "get_requirements_guide"):
+            return module.get_requirements_guide(code, canonical)
+        return build_pending_requirements_guide(
+            utility_key=canonical,
+            code=code,
+            display_name=getattr(fallback_rule, "display_name", canonical),
+            modulo_id=module.ID,
+        )
+    if fallback_rule is not None:
+        utility_key = getattr(fallback_rule, "utility_key", canonical)
+        code = getattr(fallback_rule, "short_name", utility_key)
+        return build_pending_requirements_guide(
+            utility_key=utility_key,
+            code=code,
+            display_name=getattr(fallback_rule, "display_name", utility_key),
+            modulo_id=f"generico/{utility_key.lower().replace(' ', '-')}",
+        )
+    return None
+
+
+def list_requirements_catalog(paused: set[str] | None = None) -> list[dict[str, Any]]:
+    """Lista apenas distribuidoras cujo guia de exigências foi validado na norma oficial vigente."""
+    blocked = paused or set()
+    items: list[dict[str, Any]] = []
+    for module in MODULES:
+        if not hasattr(module, "get_requirements_guide"):
+            continue
+        for utility_key, code in module.CODES.items():
+            if utility_key in blocked:
+                continue
+            guide = module.get_requirements_guide(code, utility_key)
+            if guide.status != "validado_norma_oficial":
+                continue
+            norma_principal = (
+                f"{guide.normas_base[0].norma} · {guide.normas_base[0].versao}"
+                if guide.normas_base
+                else ""
+            )
+            items.append({
+                "utility_key": guide.distribuidora_chave,
+                "code": guide.distribuidora_codigo,
+                "display_name": guide.distribuidora_nome,
+                "norma_principal": norma_principal,
+                "escopo_validado": guide.escopo_validado,
+                "total_itens": len(guide.itens),
+            })
+    return items

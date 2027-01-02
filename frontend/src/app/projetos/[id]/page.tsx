@@ -9,6 +9,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  ClipboardCheck,
   FileCheck2,
   FolderCog,
   Loader2,
@@ -631,6 +632,25 @@ function ProjectDetailContent() {
                 Normas e modelos ({project.utility_company})
               </span>
             </Button>
+            {!project.revisao_distribuidora_pendente && (
+              <Button
+                asChild
+                id="btn-project-view-utility-requirements"
+                variant="outline"
+                size="sm"
+                className="min-h-11 w-full justify-center text-xs"
+              >
+                <Link
+                  href={`/exigencias?concessionaria=${encodeURIComponent(project.utility_company)}&projeto=${encodeURIComponent(project.id)}`}
+                >
+                  <ClipboardCheck
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--amber-700)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">O que a concessionária exige</span>
+                </Link>
+              </Button>
+            )}
           </div>
         </section>
 

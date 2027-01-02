@@ -20,9 +20,9 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
       <ProjectDemo hasSession={hasSession}>
         <div className={`${s.container} ${s.heroGrid}`}>
           <div>
-            <h1 id="titulo">Da fatura ao dossiê de <span>homologação.</span></h1>
+            <h1 id="titulo">O auxiliador do integrador solar, da fatura ao <span>dossiê.</span></h1>
             <p className={s.lead}>
-              Revise a proposta, o memorial e o diagrama unifilar. Anexe a ART/TRT emitida no conselho e confira os dados antes de protocolar.
+              A AutoSolar IA otimiza o tempo e o gasto de montar cada projeto: os dados nascem uma vez e viram proposta, memorial, diagrama unifilar e dossiê para você revisar, anexar a ART/TRT emitida no conselho e protocolar. A aprovação continua sendo decisão da distribuidora.
             </p>
             <div className={s.actions}>
               <StartButton hasSession={hasSession} />

@@ -2270,3 +2270,93 @@ export interface ProjectReviewTimeline {
   events: ProjectReviewEvent[];
   next_cursor: string | null;
 }
+
+export type FaseExigenciaId = "antes_comprar_instalar" | "instalacao" | "vistoria";
+export type NivelExigencia = "obrigatorio" | "recomendado" | "condicional";
+export type CategoriaExigencia =
+  | "equipamento"
+  | "documentacao"
+  | "padrao_entrada"
+  | "sinalizacao"
+  | "protecao"
+  | "vistoria"
+  | "seguranca";
+export type StatusGuiaExigencias = "validado_norma_oficial" | "pendente_levantamento";
+export type ModeloPlacaVisual = "cpfl_quadrada_13x13" | "enel_adesivo_ou_retangular";
+
+export interface FonteOficialNorma {
+  norma: string;
+  versao: string;
+  item: string;
+  pagina: string;
+  url_oficial?: string | null;
+}
+
+export interface ItemExigenciaConcessionaria {
+  id: string;
+  fase: FaseExigenciaId;
+  titulo: string;
+  resumo: string;
+  obrigatoriedade: NivelExigencia;
+  quando_aplica: string;
+  categoria: CategoriaExigencia;
+  fontes: FonteOficialNorma[];
+}
+
+export interface PlacaAdvertenciaGuia {
+  titulo: string;
+  modelo_visual: ModeloPlacaVisual;
+  texto_linhas: string[];
+  dimensoes: string;
+  material: string;
+  quantidade_minima: number;
+  fixacao: string;
+  proibicoes: string[];
+  observacao_divergencia?: string | null;
+  fontes: FonteOficialNorma[];
+}
+
+export interface PontoAusenteNaNorma {
+  topico: string;
+  constatacao: string;
+  normas_verificadas: string[];
+}
+
+export interface CanalEmailExigencias {
+  disponivel: boolean;
+  status: "pendente" | "disponivel";
+  motivo: string;
+}
+
+export interface GuiaExigenciasConcessionaria {
+  status: StatusGuiaExigencias;
+  modulo_id: string;
+  distribuidora_chave: string;
+  distribuidora_codigo: string;
+  distribuidora_nome: string;
+  escopo_validado: string;
+  aviso_honesto: string;
+  data_validacao?: string | null;
+  normas_base: FonteOficialNorma[];
+  placa_advertencia?: PlacaAdvertenciaGuia | null;
+  itens: ItemExigenciaConcessionaria[];
+  pontos_nao_previstos_na_norma: PontoAusenteNaNorma[];
+  envio_email: CanalEmailExigencias;
+}
+
+export interface ExigenciasCatalogItem {
+  utility_key: string;
+  code: string;
+  display_name: string;
+  norma_principal: string;
+  escopo_validado: string;
+  total_itens: number;
+}
+
+export interface ExigenciasCatalogResponse {
+  itens: ExigenciasCatalogItem[];
+  envio_email_disponivel: boolean;
+  envio_email_status: "pendente" | "disponivel";
+  envio_email_motivo: string;
+}
+
