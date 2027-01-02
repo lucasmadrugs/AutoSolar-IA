@@ -1,5 +1,7 @@
 "use client";
 
+import { EquipmentView, useEquipmentView } from "@/components/library/EquipmentView";
+
 import { inmetroLabel } from "@/lib/inmetro";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -146,6 +148,7 @@ export default function BibliotecaPage() {
   // Filtros — Aba 1: Datasheets por Fornecedor
   const [selectedSupplier, setSelectedSupplier] = useState<string>("ALL");
   const [dsCategory, setDsCategory] = useState<"ALL" | "module" | "inverter">("ALL");
+  const view = useEquipmentView();
   const [dsSearch, setDsSearch] = useState("");
   const [dsPopularOnly, setDsPopularOnly] = useState(false);
   const [expandedSuppliers, setExpandedSuppliers] = useState<Record<string, boolean>>({});
@@ -860,6 +863,8 @@ export default function BibliotecaPage() {
                         Mais Usados
                       </button>
 
+                      <EquipmentView view={view} />
+
                       {selectedSupplier === "ALL" && !dsSearch.trim() && supplierGroups.length > 1 && (
                         <Button
                           type="button"
@@ -921,6 +926,7 @@ export default function BibliotecaPage() {
                           <button
                             key={sup.name}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => setSelectedSupplier(sup.name)}
                             className={cn(
                               "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
@@ -1039,16 +1045,19 @@ export default function BibliotecaPage() {
 
                         {/* Grade de equipamentos do fornecedor */}
                         {isOpen && (
-                          <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+                          <div className={cn("@container grid grid-cols-1 p-3 sm:p-5", view === "grid" ? "gap-3.5 md:grid-cols-2 xl:grid-cols-3" : "gap-2")}>
                             {group.items.map((doc) => {
                               const isCustom = Boolean(doc.integrador_id);
                               return (
                                 <div
                                   key={`${group.key}-${doc.id}`}
-                                  className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--line)]"
+                                  className={cn(
+                                    "flex min-w-0 flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--line)]",
+                                    view === "grid" ? "p-4" : "gap-3 p-3 @2xl:flex-row @2xl:items-center",
+                                  )}
                                 >
-                                  <div className="space-y-2.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <div className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", view === "grid" ? "space-y-2.5" : "space-y-1")}>
+                                    <div className={cn("flex flex-wrap items-center gap-1.5", view === "grid" && "justify-between")}>
                                       <div className="flex flex-wrap items-center gap-1.5">
                                         <span
                                           className={cn(
@@ -1112,7 +1121,7 @@ export default function BibliotecaPage() {
                                     )}
                                   </div>
 
-                                  <div className="mt-4 flex items-center gap-2 border-t border-[var(--border)] pt-3">
+                                  <div className={cn("flex flex-wrap items-center gap-2", view === "grid" && "mt-4 border-t border-[var(--border)] pt-3")}>
                                     <Button
                                       type="button"
                                       variant="outline"
