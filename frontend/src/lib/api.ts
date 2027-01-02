@@ -21,7 +21,9 @@ import type {
   EquipmentDocument,
   EquipmentLibraryQuery,
   EquipmentSyncResponse,
+  ExigenciasCatalogResponse,
   FreeProjectConfirmationDetail,
+  GuiaExigenciasConcessionaria,
   GuidedFlowResponse,
   GuidedFlowStateUpdate,
   GuidedUploadKind,
@@ -1186,6 +1188,23 @@ export async function getConcessionariaDetail(utilityKey: string): Promise<Conce
     cache: "no-store",
   });
   return handleResponse<ConcessionariaDetail>(res);
+}
+
+export async function getUtilityRequirementsCatalog(): Promise<ExigenciasCatalogResponse> {
+  const res = await apiFetch("/api/v1/concessionarias/exigencias/catalog", {
+    cache: "no-store",
+  });
+  return handleResponse<ExigenciasCatalogResponse>(res);
+}
+
+export async function getUtilityRequirementsGuide(
+  utilityKey: string,
+): Promise<GuiaExigenciasConcessionaria> {
+  const query = new URLSearchParams({ utility: utilityKey });
+  const res = await apiFetch(`/api/v1/concessionarias/exigencias?${query.toString()}`, {
+    cache: "no-store",
+  });
+  return handleResponse<GuiaExigenciasConcessionaria>(res);
 }
 
 export async function getDiagramModelsLibrary(params?: {

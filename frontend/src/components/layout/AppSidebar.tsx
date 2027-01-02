@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
   Boxes,
+  ClipboardCheck,
   FolderKanban,
   LayoutDashboard,
   Library,
@@ -69,6 +70,13 @@ const NAV_ITEMS: NavItem[] = [
     href: "/biblioteca",
     icon: Library,
     match: (pathname) => pathname === "/biblioteca" || pathname.startsWith("/biblioteca/"),
+  },
+  {
+    id: "nav-exigencias",
+    label: "Exigências por Concessionária",
+    href: "/exigencias",
+    icon: ClipboardCheck,
+    match: (pathname) => pathname === "/exigencias" || pathname.startsWith("/exigencias/"),
   },
   {
     id: "nav-perfil-tecnico",

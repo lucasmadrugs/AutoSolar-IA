@@ -21,12 +21,21 @@ from app.schemas.concessionarias import (
     ConcessionariaDetailResponse,
     ConcessionariasListResponse,
     DiagramLibraryResponse,
+    ExigenciasCatalogResponse,
     ProjectDeliveryChecklistResponse,
     ProjectDeliveryChecklistUpdate,
 )
 from app.services.quota_service import metered_operation
 from app.services.cad_reference import reference_project
-from app.services.utility_modules import module_for
+from app.services.utility_modules import (
+    list_requirements_catalog,
+    module_for,
+    requirements_guide_for,
+)
+from app.services.utility_modules.manifest import (
+    GuiaExigenciasConcessionaria,
+    default_email_channel_status,
+)
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.concessionarias_rules import (
     NORM_BOOKS,
@@ -210,6 +219,53 @@ def download_diagram_library_template_dxf(
             "X-Cad-Utility-Slug": preview.concessionaria_slug,
         },
     )
+
+
+@router.get("/concessionarias/exigencias/catalog", response_model=ExigenciasCatalogResponse)
+def get_requirements_catalog(
+    response: Response,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ExigenciasCatalogResponse:
+    """Lista apenas distribuidoras cujo guia 'O que a concessionária exige' foi validado em norma oficial."""
+    _ = ctx
+    response.headers["Cache-Control"] = "private, no-store"
+    email = default_email_channel_status()
+    return ExigenciasCatalogResponse(
+        itens=list_requirements_catalog(paused=paused_keys(db)),
+        envio_email_disponivel=email.disponivel,
+        envio_email_status=email.status,
+        envio_email_motivo=email.motivo,
+    )
+
+
+@router.get("/concessionarias/exigencias", response_model=GuiaExigenciasConcessionaria)
+def get_utility_requirements_guide(
+    response: Response,
+    utility: str = Query(..., min_length=1, max_length=120, description="Chave ou sigla da distribuidora"),
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> GuiaExigenciasConcessionaria:
+    """Retorna o guia de exigências de campo exclusivo do módulo da distribuidora (sem vazamento entre módulos)."""
+    _ = ctx
+    response.headers["Cache-Control"] = "private, no-store"
+    require_available(db, utility)
+    if requires_utility_review(utility):
+        raise HTTPException(
+            404,
+            "Distribuidora ausente ou desativada.",
+            headers={"Cache-Control": "private, no-store"},
+        )
+    rule = get_concessionaria_rule(utility, preserve_legacy_key=False)
+    require_available(db, rule.utility_key)
+    guide = requirements_guide_for(rule.utility_key, fallback_rule=rule)
+    if guide is None:
+        raise HTTPException(
+            404,
+            "Guia de exigências indisponível para esta distribuidora.",
+            headers={"Cache-Control": "private, no-store"},
+        )
+    return guide
 
 
 @router.get("/concessionarias/{utility_key}/manifesto")

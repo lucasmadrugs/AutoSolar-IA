@@ -16,6 +16,7 @@ const SECTION_LABELS: Array<{ match: (pathname: string) => boolean; label: strin
   { match: (p) => p === "/projetos", label: "Meus Projetos" },
   { match: (p) => p === "/catalogo", label: "Catálogo da Empresa" },
   { match: (p) => p.startsWith("/biblioteca"), label: "Biblioteca Técnica" },
+  { match: (p) => p.startsWith("/exigencias"), label: "O que a concessionária exige" },
   { match: (p) => p === "/perfil", label: "Meu Perfil Técnico" },
   { match: (p) => p === "/politica-de-dados", label: "Política de Dados e Conformidade" },
 ];

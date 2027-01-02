@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   BookOpen,
+  ClipboardCheck,
   ExternalLink,
   Globe,
   Loader2,
@@ -146,15 +147,25 @@ export function UtilityNormasDrawer({
                     <strong className="text-[var(--ink)]">{conc.links_oficiais_count}</strong> links oficiais
                   </span>
                 </div>
-                {conc.url_portal_gd && (
-                  <Button asChild variant="navy" size="sm" className="min-h-11 text-[11px] sm:min-h-9">
-                    <a href={conc.url_portal_gd} target="_blank" rel="noopener noreferrer">
-                      <Globe className="h-3 w-3 text-[var(--amber-500)]" aria-hidden="true" />
-                      Portal GD
-                      <span className="sr-only"> (abre em nova aba)</span>
-                    </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild variant="outline" size="sm" className="min-h-11 text-[11px] sm:min-h-9">
+                    <Link
+                      href={`/exigencias?concessionaria=${encodeURIComponent(utilityKey)}`}
+                    >
+                      <ClipboardCheck className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
+                      Guia de campo
+                    </Link>
                   </Button>
-                )}
+                  {conc.url_portal_gd && (
+                    <Button asChild variant="navy" size="sm" className="min-h-11 text-[11px] sm:min-h-9">
+                      <a href={conc.url_portal_gd} target="_blank" rel="noopener noreferrer">
+                        <Globe className="h-3 w-3 text-[var(--amber-500)]" aria-hidden="true" />
+                        Portal GD
+                        <span className="sr-only"> (abre em nova aba)</span>
+                      </a>
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* Checklist & Pegadinhas */}

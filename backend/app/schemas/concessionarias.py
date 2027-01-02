@@ -176,3 +176,19 @@ class ProjectDeliveryChecklistUpdate(BaseModel):
     toggle_code: str | None = Field(default=None, max_length=64)
     checked: bool | None = Field(default=None)
     protocol_number: str | None = Field(default=None, max_length=80)
+
+
+class ExigenciasCatalogItem(BaseModel):
+    utility_key: str
+    code: str
+    display_name: str
+    norma_principal: str
+    escopo_validado: str
+    total_itens: int
+
+
+class ExigenciasCatalogResponse(BaseModel):
+    itens: list[ExigenciasCatalogItem]
+    envio_email_disponivel: bool = False
+    envio_email_status: Literal["pendente", "disponivel"] = "pendente"
+    envio_email_motivo: str

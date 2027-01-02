@@ -518,3 +518,11 @@ def get_manifest():
             procuracao_exige_cartorio_ou_icp=PROXY,
         ),
     )
+
+
+def get_requirements_guide(code: str, utility_key: str):
+    """Retorna o guia de exigências de campo exclusivo da distribuidora Enel informada."""
+    from .enel_gd.requirements import build_requirements_guide
+
+    return build_requirements_guide(code, utility_key)
+
