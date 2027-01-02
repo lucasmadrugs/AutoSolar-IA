@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  ChevronDown,
+  CircleUserRound,
+  PanelLeftClose,
+  PanelLeftOpen,
   Boxes,
   ClipboardCheck,
   FolderKanban,
@@ -21,14 +25,12 @@ import {
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
-import { usePlatformContext } from "@/components/layout/PlatformContext";
 import { SystemThemeToggle } from "@/components/theme/SystemThemeToggle";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
   id: string;
   label: string;
-  sublabel?: string;
   href: string;
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   match: (pathname: string) => boolean;
@@ -78,6 +80,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: ClipboardCheck,
     match: (pathname) => pathname === "/exigencias" || pathname.startsWith("/exigencias/"),
   },
+];
+
+const ACCOUNT_ITEMS: NavItem[] = [
   {
     id: "nav-perfil-tecnico",
     label: "Meu Perfil Técnico",
@@ -85,276 +90,154 @@ const NAV_ITEMS: NavItem[] = [
     icon: BadgeCheck,
     match: (pathname) => pathname === "/perfil",
   },
+  {
+    id: "nav-politica-dados",
+    label: "Política de Dados e Conformidade",
+    href: "/politica-de-dados",
+    icon: ShieldCheck,
+    match: (pathname) => pathname === "/politica-de-dados",
+  },
 ];
 
-const POLICY_NAV_ITEM: NavItem = {
-  id: "nav-politica-dados",
-  label: "Política de Dados e Conformidade",
-  href: "/politica-de-dados",
-  icon: ShieldCheck,
-  match: (pathname) => pathname === "/politica-de-dados",
+const ADMIN_ITEM: NavItem = {
+  id: "nav-painel-admin",
+  label: "Painel Admin",
+  href: "/admin",
+  icon: Shield,
+  match: (pathname) => pathname === "/admin" || pathname.startsWith("/admin/"),
 };
 
-interface SidebarNavProps {
-  pathname: string;
-  onboardingLocked: boolean;
-  isPlatformAdmin?: boolean;
-  isMobileDrawer: boolean;
-  onNavigate: () => void;
+function MenuLabel({ collapsed, children }: { collapsed: boolean; children: string }) {
+  if (!collapsed) return <span>{children}</span>;
+  return (
+    <span
+      role="tooltip"
+      className="pointer-events-none fixed left-20 z-50 hidden max-w-60 rounded-md bg-[var(--chrome-dark-elevated)] px-3 py-2 text-left text-xs font-semibold text-[var(--on-dark)] shadow-lg group-hover:block group-focus-visible:block"
+    >
+      {children}
+    </span>
+  );
 }
 
-function SidebarNav({
-  pathname,
-  onboardingLocked,
-  isPlatformAdmin = false,
-  isMobileDrawer,
-  onNavigate,
-}: SidebarNavProps) {
-  const [pendingNav, setPendingNav] = useState<{
-    fromPathname: string;
-    href: string;
-  } | null>(null);
+function SidebarNav({ mobile, collapsed, onNavigate }: {
+  mobile: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  const { user, logout } = useAuth();
+  const onboardingLocked = Boolean(user && !user.profile_complete);
+  const accountActive = ACCOUNT_ITEMS.some((item) => item.match(pathname));
+  const [accountOpen, setAccountOpen] = useState(accountActive || onboardingLocked);
+  const accountId = mobile ? "account-actions-mobile" : "account-actions";
+  const row = cn(
+    "group app-focus-dark flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] py-2 text-left text-sm font-semibold",
+    collapsed ? "justify-center" : "px-3",
+  );
 
-  const navRef = useRef<HTMLElement>(null);
-  const pillRef = useRef<HTMLSpanElement>(null);
-  const wasVisibleRef = useRef(false);
-  const lastActiveHrefRef = useRef<string | null>(null);
-
-  const routeActiveHref =
-    NAV_ITEMS.find((item) => {
-      const locked = onboardingLocked && item.href !== "/perfil";
-      return !locked && item.match(pathname);
-    })?.href ?? (POLICY_NAV_ITEM.match(pathname) ? POLICY_NAV_ITEM.href : null);
-
-  const activeHref =
-    pendingNav && pendingNav.fromPathname === pathname ? pendingNav.href : routeActiveHref;
-
-  const movePill = useCallback((targetHref: string | null, animate: boolean) => {
-    const navEl = navRef.current;
-    const pillEl = pillRef.current;
-    if (!navEl || !pillEl) return;
-
-    const activeEl = targetHref
-      ? Array.from(navEl.querySelectorAll<HTMLAnchorElement>("a[data-nav-href]")).find(
-          (el) => el.dataset.navHref === targetHref,
-        ) ?? null
-      : null;
-    if (!activeEl) {
-      pillEl.style.opacity = "0";
-      wasVisibleRef.current = false;
-      lastActiveHrefRef.current = null;
-      return;
+  function renderItem(item: NavItem) {
+    const Icon = item.icon;
+    const active = item.match(pathname);
+    const isProfileItem = item.href === "/perfil";
+    const locked = onboardingLocked && !isProfileItem && NAV_ITEMS.includes(item);
+    const id = mobile ? item.id + "-mobile" : item.id;
+    if (locked) {
+      return (
+        <div key={item.id} id={id} aria-disabled="true" title="Complete o perfil técnico para liberar"
+          className={cn(row, "cursor-not-allowed text-[var(--on-dark)]/60")}>
+          <Icon className="size-5 shrink-0" aria-hidden={true} />
+          <MenuLabel collapsed={collapsed}>{item.label}</MenuLabel>
+          {!collapsed && <Lock className="ml-auto size-4 shrink-0" aria-hidden="true" />}
+        </div>
+      );
     }
 
-    const navRect = navEl.getBoundingClientRect();
-    const tabRect = activeEl.getBoundingClientRect();
-    const top = tabRect.top - navRect.top;
-    const left = tabRect.left - navRect.left;
-    const width = tabRect.width;
-    const height = tabRect.height;
-
-    if (!animate) {
-      const prevTransition = pillEl.style.transition;
-      pillEl.style.transition = "none";
-      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-      pillEl.style.width = `${width}px`;
-      pillEl.style.height = `${height}px`;
-      pillEl.style.opacity = "1";
-      void pillEl.offsetHeight;
-      pillEl.style.transition = prevTransition;
-    } else {
-      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-      pillEl.style.width = `${width}px`;
-      pillEl.style.height = `${height}px`;
-      pillEl.style.opacity = "1";
-    }
-
-    navEl.dataset.sliding = "true";
-    wasVisibleRef.current = true;
-    lastActiveHrefRef.current = targetHref;
-  }, []);
-
-  useLayoutEffect(() => {
-    const shouldAnimate =
-      wasVisibleRef.current &&
-      lastActiveHrefRef.current !== null &&
-      lastActiveHrefRef.current !== activeHref;
-    movePill(activeHref, shouldAnimate);
-  }, [activeHref, onboardingLocked, movePill]);
-
-  useEffect(() => {
-    const navEl = navRef.current;
-    const handleResize = () => movePill(lastActiveHrefRef.current, false);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
-    if (navEl && ro) ro.observe(navEl);
-    window.addEventListener("resize", handleResize);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [movePill]);
-
-  const handleLinkClick = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const isModifiedClick = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
-    if (!isModifiedClick && href !== activeHref) {
-      setPendingNav({ fromPathname: pathname, href });
-    }
-    onNavigate();
-  };
+    return (
+      <Link
+        key={item.id}
+        id={id}
+        href={item.href}
+        aria-label={collapsed ? item.label : undefined}
+        data-active={active}
+        aria-current={active ? "page" : undefined}
+        onClick={onNavigate}
+        className={cn(row, "t-sidebar-tab", active
+          ? "text-[var(--on-amber)]"
+          : "text-[var(--on-dark)]/85 hover:text-[var(--on-dark)]")}
+      >
+        <Icon aria-hidden={true} className={cn("size-[18px] shrink-0",
+          !active && (item.href === "/projetos/novo" || item.href === "/admin") && "text-[var(--amber-400)]")} />
+        <MenuLabel collapsed={collapsed}>{item.label}</MenuLabel>
+      </Link>
+    );
+  }
 
   return (
-    <nav
-      ref={navRef}
-      aria-label="Menu principal"
-      className="t-sidebar-nav flex flex-1 flex-col justify-between px-3 py-4"
-    >
-      <span ref={pillRef} className="t-sidebar-pill" aria-hidden="true" />
-
-      <div className="space-y-1">
-        {onboardingLocked && (
-          <div
-            id={isMobileDrawer ? "sidebar-onboarding-notice-mobile" : "sidebar-onboarding-notice"}
-            className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[var(--on-dark)]"
+    <nav aria-label="Menu principal" className="flex flex-1 flex-col gap-4 px-3 py-4">
+      {onboardingLocked && !collapsed && (
+        <p className="rounded-md border border-[var(--amber-500)]/40 p-3 text-xs">
+          Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
+        </p>
+      )}
+      <div className="space-y-1">{NAV_ITEMS.map(renderItem)}</div>
+      <div className="mt-auto space-y-2">
+        {user?.platform_role === "platform_admin" && renderItem(ADMIN_ITEM)}
+        <div className="border-t border-[var(--on-dark)]/15 pt-3">
+          <button
+            type="button"
+            className={cn(row, "cursor-pointer hover:bg-[var(--chrome-dark-elevated)]",
+              accountActive && !accountOpen && "text-[var(--amber-400)]")}
+            aria-label="Conta conectada"
+            aria-expanded={accountOpen}
+            aria-controls={accountId}
+            onClick={() => setAccountOpen(!accountOpen)}
           >
-            <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
-            <p className="mt-1 text-[var(--on-dark)]/85">
-              Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
-            </p>
+            <CircleUserRound className="size-5 shrink-0" aria-hidden="true" />
+            <MenuLabel collapsed={collapsed}>Conta conectada</MenuLabel>
+            {!collapsed && <ChevronDown aria-hidden="true" className={cn("ml-auto size-4", accountOpen && "rotate-180")} />}
+          </button>
+          <div id={accountId} hidden={!accountOpen} className="space-y-1">
+            {!collapsed && user?.nome_empresa && (
+              <p className="px-3 py-1 text-xs text-[var(--on-dark)]/75 [overflow-wrap:anywhere]">{user.nome_empresa}</p>
+            )}
+            {ACCOUNT_ITEMS.map(renderItem)}
+            <button
+              type="button"
+              id={mobile ? "btn-logout-mobile" : "btn-logout"}
+              aria-label="Sair da conta"
+              onClick={() => logout()}
+              className={cn(row, "cursor-pointer hover:bg-[var(--danger)]/25")}
+            >
+              <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
+              <MenuLabel collapsed={collapsed}>Sair da conta</MenuLabel>
+            </button>
           </div>
-        )}
-
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeHref === item.href;
-          const routeActive = routeActiveHref === item.href;
-          const isWizard = item.href === "/projetos/novo";
-          const isProfileItem = item.href === "/perfil";
-          const locked = onboardingLocked && !isProfileItem;
-          const itemId = isMobileDrawer ? `${item.id}-mobile` : item.id;
-
-          if (locked) {
-            return (
-              <div
-                key={item.href}
-                id={itemId}
-                aria-disabled="true"
-                title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
-                className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-[var(--on-dark)]/[0.03] px-3.5 py-2.5 text-sm font-medium text-[var(--on-dark)]/45 cursor-not-allowed select-none"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-[18px] w-[18px] shrink-0 text-[var(--on-dark)]/40" aria-hidden={true} />
-                  <span>{item.label}</span>
-                </span>
-                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--on-dark)]/40" aria-hidden={true} />
-              </div>
-            );
-          }
-
-          const badgeLabel = onboardingLocked && isProfileItem ? "1º Passo" : item.sublabel;
-
-          return (
-            <Link
-              key={item.href}
-              id={itemId}
-              href={item.href}
-              data-nav-href={item.href}
-              data-active={isActive ? "true" : "false"}
-              aria-current={routeActive ? "page" : undefined}
-              onClick={handleLinkClick(item.href)}
-              className={cn(
-                "t-sidebar-tab app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold",
-                isActive
-                  ? "text-[var(--on-amber)]"
-                  : isWizard
-                    ? "text-[var(--on-dark)] hover:text-[var(--amber-400)]"
-                    : "text-[var(--on-dark)]/80 hover:text-[var(--on-dark)]",
-              )}
-            >
-              <span className="flex items-center gap-3">
-                <Icon
-                  aria-hidden={true}
-                  className={cn(
-                    "h-[18px] w-[18px] shrink-0",
-                    isActive
-                      ? "text-[var(--on-amber)]"
-                      : isWizard
-                        ? "text-[var(--amber-400)]"
-                        : "text-[var(--on-dark)]/65",
-                  )}
-                />
-                <span>{item.label}</span>
-              </span>
-              {badgeLabel && (
-                <span
-                  className={cn(
-                    "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[11px] font-semibold",
-                    isActive
-                      ? "bg-[var(--chrome-dark)]/15 text-[var(--on-amber)]"
-                      : "bg-[var(--amber-500)]/20 text-[var(--amber-400)]",
-                  )}
-                >
-                  {badgeLabel}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Atalho administrativo (somente platform_admin) e Política de Dados */}
-      <div className="mt-4 space-y-1 border-t border-[var(--on-dark)]/10 pt-3">
-        {isPlatformAdmin && (
-          <Link
-            id={isMobileDrawer ? "nav-painel-admin-mobile" : "nav-painel-admin"}
-            href="/admin"
-            data-active="false"
-            onClick={() => onNavigate()}
-            className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--amber-400)] transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
-          >
-            <Shield aria-hidden={true} className="h-4 w-4 shrink-0 text-[var(--amber-400)]" />
-            <span>Painel Admin</span>
-          </Link>
-        )}
-        {(() => {
-          const PolicyIcon = POLICY_NAV_ITEM.icon;
-          const isActive = activeHref === POLICY_NAV_ITEM.href;
-          const routeActive = routeActiveHref === POLICY_NAV_ITEM.href;
-          const policyId = isMobileDrawer ? `${POLICY_NAV_ITEM.id}-mobile` : POLICY_NAV_ITEM.id;
-          return (
-            <Link
-              id={policyId}
-              href={POLICY_NAV_ITEM.href}
-              data-nav-href={POLICY_NAV_ITEM.href}
-              data-active={isActive ? "true" : "false"}
-              aria-current={routeActive ? "page" : undefined}
-              onClick={handleLinkClick(POLICY_NAV_ITEM.href)}
-              className={cn(
-                "t-sidebar-tab app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold",
-                isActive
-                  ? "text-[var(--on-amber)]"
-                  : "text-[var(--on-dark)]/75 hover:text-[var(--on-dark)]",
-              )}
-            >
-              <PolicyIcon
-                aria-hidden={true}
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isActive ? "text-[var(--on-amber)]" : "text-[var(--success-border)]",
-                )}
-              />
-              <span>{POLICY_NAV_ITEM.label}</span>
-            </Link>
-          );
-        })()}
+        </div>
       </div>
     </nav>
   );
 }
 
 export function AppSidebar() {
-  const pathname = usePathname();
-  const { user, logout } = useAuth();
-  const { projectContext } = usePlatformContext();
+  const { user } = useAuth();
+  const storageKey = `autosolar:sidebar:${user?.usuario_id}`;
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleSidebar() {
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem(storageKey, collapsed ? "expanded" : "collapsed");
+    } catch {
+      // Sem armazenamento, a preferência ainda vale durante a sessão.
+    }
+  }
+
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const openBtnRef = useRef<HTMLButtonElement>(null);
@@ -381,84 +264,43 @@ export function AppSidebar() {
     }
   }, [mobileOpen]);
 
-  const navContent = (isMobileDrawer: boolean) => (
-    <div className="app-scrollbar-dark flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
-      {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 px-5 py-5">
-        <Link
-          href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
-          className="app-focus-dark flex min-h-11 items-center rounded-[var(--radius-stamp)] transition-opacity duration-[var(--duration-quick)] hover:opacity-90"
-          onClick={() => setMobileOpen(false)}
-          aria-label="AutoSolar IA — ir para o painel"
-        >
-          <AutoSolarLogo variant="dark" className="h-[25px] w-auto" />
-        </Link>
-        {isMobileDrawer && (
-          <button
-            ref={closeBtnRef}
-            type="button"
-            aria-label="Fechar menu"
+  function navContent(mobile: boolean) {
+    const compact = !mobile && collapsed;
+    const ToggleIcon = compact ? PanelLeftOpen : PanelLeftClose;
+    const toggleLabel = compact ? "Expandir menu lateral" : "Recolher menu lateral";
+    return (
+      <div className="app-scrollbar-dark flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
+        <div className={cn("flex shrink-0 items-center gap-1 border-b border-[var(--on-dark)]/10 py-3",
+          compact ? "flex-col" : "justify-between px-4")}>
+          <Link
+            href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
+            className="app-focus-dark flex min-h-11 min-w-0 items-center justify-center rounded-md"
             onClick={() => setMobileOpen(false)}
-            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--on-dark)]/75 transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
+            aria-label="AutoSolar IA — ir para o painel"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <AutoSolarLogo variant={compact ? "mark" : "dark"} className={compact ? "size-9" : "h-6 w-auto"} />
+          </Link>
+          <button
+            ref={mobile ? closeBtnRef : undefined}
+            type="button"
+            aria-label={mobile ? "Fechar menu" : toggleLabel}
+            aria-expanded={mobile ? undefined : !collapsed}
+            onClick={mobile ? () => setMobileOpen(false) : toggleSidebar}
+            className="group app-focus-dark grid size-11 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-[var(--on-dark)]/10"
+          >
+            {mobile ? <X className="size-5" aria-hidden="true" /> : <ToggleIcon className="size-5" aria-hidden="true" />}
+            {compact && <MenuLabel collapsed>{toggleLabel}</MenuLabel>}
           </button>
-        )}
+        </div>
+        <SidebarNav mobile={mobile} collapsed={compact} onNavigate={() => setMobileOpen(false)} />
       </div>
-
-      {/* Navegação principal + Política de Dados no final da coluna */}
-      <SidebarNav
-        pathname={pathname}
-        onboardingLocked={onboardingLocked}
-        isPlatformAdmin={user?.platform_role === "platform_admin"}
-        isMobileDrawer={isMobileDrawer}
-        onNavigate={() => setMobileOpen(false)}
-      />
-
-      {/* Rodapé com Conta Conectada + Sair */}
-      <div className="border-t border-[var(--on-dark)]/10 p-4 pb-6">
-        {user && (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/10 bg-[var(--chrome-dark-elevated)]/70 px-3.5 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--on-dark)]/75">
-                Conta conectada
-              </span>
-              <span
-                className="inline-flex h-2 w-2 rounded-full bg-[var(--success-border)]"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0">
-              <p
-                id="sidebar-tenant-company"
-                className="truncate text-xs font-bold text-[var(--on-dark)]"
-                title={user.nome_empresa}
-              >
-                {user.nome_empresa}
-              </p>
-              <p className="truncate text-[11px] text-[var(--on-dark)]/75" title={user.email}>
-                {user.email}
-              </p>
-            </div>
-            <button
-              id="btn-logout"
-              type="button"
-              onClick={() => logout()}
-              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--on-dark)]/15 bg-[var(--on-dark)]/5 px-3 text-xs font-semibold text-[var(--on-dark)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--on-dark)]"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sair da Conta
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <>
-      {/* Top bar mobile (chrome em navy com contexto compacto do projeto) */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 bg-[var(--chrome-dark)] px-3 text-[var(--on-dark)] lg:hidden">
+      {/* Menu mobile independente da preferência de desktop */}
+      <header className="flex min-h-14 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 bg-[var(--chrome-dark)] px-3 text-[var(--on-dark)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
@@ -467,11 +309,6 @@ export function AppSidebar() {
           >
             <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
           </Link>
-          {projectContext && (
-            <span className="truncate border-l border-[var(--on-dark)]/15 pl-2.5 font-mono text-[11px] font-medium text-[var(--on-dark)]/80">
-              {projectContext.code}
-            </span>
-          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <SystemThemeToggle variant="dark-chrome" />
@@ -512,7 +349,8 @@ export function AppSidebar() {
       )}
 
       {/* Sidebar fixa desktop */}
-      <aside className="hidden border-r border-[var(--chrome-dark-elevated)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
+      <aside className={cn("hidden shrink-0 border-r border-[var(--chrome-dark-elevated)] lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-dvh lg:flex-col",
+        collapsed ? "lg:w-20" : "lg:w-64")}>
         {navContent(false)}
       </aside>
     </>
