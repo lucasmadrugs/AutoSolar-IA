@@ -4,9 +4,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProposalTerms, TechnicalProfile } from "@/lib/types";
 
-export function readTerms(source: Partial<ProposalTerms>): ProposalTerms {
+export function companyTerms(source: Partial<ProposalTerms>) {
   return {
-    contract: source.contract ?? {},
     sales_consultant: source.sales_consultant ?? "",
     included_services: source.included_services ?? "",
     exclusions: source.exclusions ?? "",
@@ -16,21 +15,30 @@ export function readTerms(source: Partial<ProposalTerms>): ProposalTerms {
     offer_cash: source.offer_cash ?? false,
     finance_months: source.finance_months ?? null,
     card_terms: source.card_terms ?? "",
+  };
+}
+
+export function readTerms(source: Partial<ProposalTerms>): ProposalTerms {
+  return {
+    ...companyTerms(source),
+    contract: source.contract ?? {},
     downside_pct: source.downside_pct ?? null,
   };
 }
 
-export function ProposalTermsFields({ terms, profile, change, flush }: {
+export function ProposalTermsFields({ terms, profile, change, flush, defaults = false }: {
   terms: ProposalTerms;
-  profile: TechnicalProfile | null;
+  profile: Pick<TechnicalProfile, "phone" | "engineer_name"> | null;
+  defaults?: boolean;
   change: (patch: Partial<ProposalTerms>) => void;
   flush: () => void;
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Condições da proposta</CardTitle>
+        <CardTitle className="text-base">{defaults ? "Condições padrão da integradora" : "Condições da proposta"}</CardTitle>
         <CardDescription>
+          {defaults && "Valem para propostas ainda não configuradas. As condições já salvas em projetos são preservadas. "}
           O contato da integradora vem do perfil. {profile?.phone || "Cadastre o telefone no Perfil Técnico."}
           {" "}Marque apenas as opções de pagamento oferecidas ao cliente.
         </CardDescription>
@@ -68,7 +76,7 @@ export function ProposalTermsFields({ terms, profile, change, flush }: {
             ["installation_days", "Instalação estimada (dias)", 730],
             ["workmanship_months", "Garantia da instalação (meses)", 600],
             ["downside_pct", "Redução de geração para cenário conservador (%, opcional)", 50],
-          ] as const).map(([key, label, max]) => (
+          ] as const).filter(([key]) => !defaults || key !== "downside_pct").map(([key, label, max]) => (
             <div key={key} className="flex flex-col justify-between gap-2">
               <Label htmlFor={"proposal-" + key}>{label}</Label>
               <Input id={"proposal-" + key} type="number" min={1} max={max} step={1}
@@ -82,7 +90,7 @@ export function ProposalTermsFields({ terms, profile, change, flush }: {
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" id="proposal-offer-cash" className="size-5"
               checked={terms.offer_cash} onChange={e => change({ offer_cash: e.target.checked })} onBlur={flush} />
-            À vista com o desconto informado
+            {defaults ? "Oferecer pagamento à vista" : "À vista com o desconto informado"}
           </label>
           <div className="space-y-2">
             <Label htmlFor="proposal-finance-months">Financiamento</Label>

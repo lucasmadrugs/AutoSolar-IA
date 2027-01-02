@@ -47,6 +47,7 @@ import {
   uploadProfileAsset,
 } from "@/lib/api";
 import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
+import { companyTerms, ProposalTermsFields, readTerms } from "@/components/proposal/ProposalTermsFields";
 import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -213,6 +214,25 @@ export default function TechnicalProfilePage() {
       }
     }
 
+    const palette = form.proposal_branding || DEFAULT_PROPOSAL_BRANDING;
+    for (const [key, label] of [
+      ["primary_color", "Cor principal"], ["accent_color", "Faixas"], ["highlight_color", "Gráficos"],
+    ] as const) {
+      if (!/^#[0-9a-f]{6}$/i.test(palette[key])) {
+        setActiveTab("proposta");
+        setFeedback({ type: "error", text: `Confira o campo “${label}” da proposta. Use o formato #123ABC.` });
+        focusFieldById("color-" + key);
+        return;
+      }
+    }
+    const invalid = document.querySelector<HTMLInputElement>("#proposal-defaults input:invalid");
+    if (invalid) {
+      setActiveTab("proposta");
+      setFeedback({ type: "error", text: `Confira ${invalid.labels?.[0]?.textContent || "as condições da proposta"}. ${invalid.validationMessage}` });
+      focusFieldById(invalid.id);
+      return;
+    }
+
     const wasIncomplete = !isComplete || Boolean(user && !user.profile_complete);
     setSaving(true);
     setFeedback(null);
@@ -234,7 +254,7 @@ export default function TechnicalProfilePage() {
       } else {
         setFeedback({
           type: "success",
-          text: "Perfil Técnico e identidade visual salvos! Todas as propostas, memoriais e pranchas usarão automaticamente estas configurações.",
+          text: "Perfil salvo. As novas propostas usarão as condições padrão da integradora.",
         });
       }
     } catch {
@@ -659,6 +679,20 @@ export default function TechnicalProfilePage() {
                 uploadingLogo={uploadingLogo}
                 compactMode
               />
+              {logoStatus && <p role="status" className="mt-3 text-sm">{logoStatus.text}</p>}
+              <div id="proposal-defaults" className="mt-5">
+                <ProposalTermsFields
+                  defaults
+                  profile={form}
+                  terms={readTerms(form.proposal_branding?.default_terms ?? {})}
+                  flush={() => {}}
+                  change={(patch) => setForm(prev => {
+                    const branding = prev.proposal_branding ?? DEFAULT_PROPOSAL_BRANDING;
+                    const default_terms = companyTerms({ ...branding.default_terms, ...patch });
+                    return { ...prev, proposal_branding: { ...branding, default_terms } };
+                  })}
+                />
+              </div>
             </div>
 
             <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
@@ -792,7 +826,7 @@ export default function TechnicalProfilePage() {
                     </Badge>
                   </div>
                   <CardDescription className="text-xs">
-                    Confira a cor de destaque e o logotipo em papel claro.
+                    Confira a paleta, o contato e o logotipo em papel claro.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
@@ -801,7 +835,8 @@ export default function TechnicalProfilePage() {
                     logoUrl={form.logo_url}
                     hideHeader
                     previewSummary={{
-                      companyName: form.company_name || "Sua Integradora Solar",
+                      companyName: form.company_name,
+                      phone: form.phone,
                     }}
                   />
                 </CardContent>

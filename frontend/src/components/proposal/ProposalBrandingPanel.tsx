@@ -38,8 +38,18 @@ export const DEFAULT_PROPOSAL_BRANDING: ProposalBrandingConfig = {
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
+// Mesma redução de luminosidade usada por _palette no PDF em papel claro.
+function paperInk(value: string) {
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+  while (r * .2126 + g * .7152 + b * .0722 > 92 || Math.max(r, g, b) > 155) {
+    [r, g, b] = [r, g, b].map(channel => Math.floor(channel * .85));
+  }
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 export interface ProposalPreviewSummary {
   companyName: string;
+  phone?: string;
   clientName: string;
   projectCode: string;
   systemPowerKwp: number;
@@ -76,7 +86,6 @@ export function ProposalBrandingPanel({
 }: ProposalBrandingPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const accent = HEX_RE.test(branding.accent_color) ? branding.accent_color : "#F5A114";
   const resolvedLogo = resolveAssetUrl(logoUrl);
 
   function updateField<K extends keyof ProposalBrandingConfig>(
@@ -119,7 +128,7 @@ export function ProposalBrandingPanel({
                 </Badge>
               </div>
               <CardDescription>
-                Defina o formato, a cor de destaque e o logotipo. O PDF sempre usa papel claro.
+                Defina o formato, as cores e o logotipo. O PDF sempre usa papel claro.
               </CardDescription>
             </div>
           </div>
@@ -129,8 +138,8 @@ export function ProposalBrandingPanel({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => onChange(DEFAULT_PROPOSAL_BRANDING)}
-              title="Restaurar paleta padrão Solar Tech"
+              onClick={() => onChange({ ...branding, ...DEFAULT_PROPOSAL_BRANDING })}
+              title="Restaurar cores e formato padrão"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Padrão
@@ -222,17 +231,30 @@ export function ProposalBrandingPanel({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="color-accent_color">2. Cor de destaque da proposta</Label>
-              <div className="flex items-center gap-2">
-                <input type="color" aria-label="Escolher cor de destaque" value={accent}
-                  className="size-11 shrink-0 cursor-pointer"
-                  onChange={e => updateField("accent_color", e.target.value.toUpperCase())} />
-                <Input id="color-accent_color" value={branding.accent_color} maxLength={7}
-                  onChange={e => handleColorTextChange("accent_color", e.target.value)} />
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="text-sm font-semibold">2. Cores da proposta</legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([
+                  ["primary_color", "Cor principal"],
+                  ["accent_color", "Faixas"],
+                  ["highlight_color", "Gráficos"],
+                ] as const).map(([key, label]) => (
+                  <div className="min-w-0 space-y-2" key={key}>
+                    <Label htmlFor={`color-${key}`}>{label}</Label>
+                    <div className="flex items-center gap-2">
+                      <input type="color" aria-label={`Escolher cor para ${label}`}
+                        value={HEX_RE.test(branding[key]) ? branding[key] : DEFAULT_PROPOSAL_BRANDING[key]}
+                        className="size-11 shrink-0 cursor-pointer"
+                        onChange={e => updateField(key, e.target.value.toUpperCase())} />
+                      <Input id={`color-${key}`} value={branding[key]} maxLength={7} className="min-w-0 px-2"
+                        aria-invalid={!HEX_RE.test(branding[key])}
+                        onChange={e => handleColorTextChange(key, e.target.value)} />
+                    </div>
+                  </div>
+                ))}
               </div>
               <p className="text-xs text-[var(--ink-muted)]">Tons claros são escurecidos nos gráficos e textos para facilitar a leitura.</p>
-            </div>
+            </fieldset>
 
             {/* 3. Logotipo da Integradora */}
             <div className="space-y-2">
@@ -255,9 +277,11 @@ export function ProposalBrandingPanel({
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-[var(--ink)]">
-                      {resolvedLogo
-                        ? "Logotipo vinculada ao seu Perfil Técnico"
-                        : "Nenhuma logotipo enviada ainda"}
+                      {!branding.show_company_logo
+                        ? "Exibição do logotipo desativada."
+                        : resolvedLogo
+                          ? "Logotipo vinculado ao seu Perfil Técnico"
+                          : "Logotipo ausente. Envie uma imagem ou desative a exibição."}
                     </p>
                     <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-muted)] cursor-pointer">
                       <input
@@ -331,6 +355,9 @@ export function ProposalLiveCoverPreview({
   previewSummary,
   hideHeader = false,
 }: ProposalLiveCoverPreviewProps) {
+  const primary = paperInk(HEX_RE.test(branding.primary_color) ? branding.primary_color : "#11182B");
+  const highlight = HEX_RE.test(branding.highlight_color) ? branding.highlight_color : "#10B981";
+  const chart = paperInk(highlight);
   const accent = HEX_RE.test(branding.accent_color) ? branding.accent_color : "#F5A114";
   const resolvedLogo = resolveAssetUrl(logoUrl);
 
@@ -351,7 +378,7 @@ export function ProposalLiveCoverPreview({
       </div>
       <div id="proposal-live-cover-preview" className="document-paper space-y-6 rounded-lg border p-6 shadow-sm" data-document-paper="true">
         <div className="flex items-center justify-between gap-2 border-t-4 pt-3" style={{ borderColor: accent }}>
-          <strong className="break-words">{previewSummary?.companyName || "Sua integradora"}</strong>
+          <strong className="break-words" style={{ color: primary }}>{previewSummary?.companyName?.trim() || "Informe a razão social"}</strong>
           {branding.show_company_logo && resolvedLogo && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={resolvedLogo} alt="" className="max-h-10 max-w-24 object-contain" />
@@ -359,11 +386,11 @@ export function ProposalLiveCoverPreview({
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide">Energia solar fotovoltaica</p>
-          <p className="text-2xl font-bold">Proposta comercial</p>
+          <p className="text-2xl font-bold" style={{ color: primary }}>Proposta comercial</p>
         </div>
         <svg viewBox="0 0 320 95" aria-hidden="true" className="w-full">
-          <rect width="320" height="95" fill={accent} opacity=".09"/>
-          <g stroke={accent} strokeWidth="1.5" fill="none">
+          <rect width="320" height="95" fill={highlight} opacity=".07"/>
+          <g stroke={chart} strokeWidth="1.5" fill="none">
             <path d="M220 39a26 26 0 1 1 52 0M205 39H300" />
             <g transform="translate(48 32) skewX(-30)">
               {Array.from({ length: 21 }, (_, i) => <rect key={i} x={i % 7 * 28} y={Math.floor(i / 7) * 16} width="26" height="14" />)}
@@ -374,6 +401,7 @@ export function ProposalLiveCoverPreview({
           <p className="text-xs uppercase">Preparada para</p>
           <p className="text-lg font-bold">{previewSummary?.clientName || "Cliente de exemplo"}</p>
         </div>
+        <p className="text-sm">{previewSummary?.phone?.trim() || "Informe o telefone na aba Empresa."}</p>
         <p className="border-t pt-4 text-xs">Prévia de identidade visual · dados ilustrativos</p>
       </div>
       {/* Link discreto para a aba central de Conformidade Legal */}

@@ -18,6 +18,7 @@ body { overflow-wrap: anywhere }
 section + section { break-before: page }
 #code { string-set: code content() }
 #validity { string-set: validity content() }
+h1, h2, .mast b { color: var(--primary) }
 header, .mast { border-top: 3pt solid var(--accent); padding-top: 4mm }
 header { margin-bottom: 7mm }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 5mm }
