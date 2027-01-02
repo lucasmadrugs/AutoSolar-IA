@@ -993,17 +993,22 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
 
     const openView = async (view, theme = "light", viewport = { width: 1280, height: 800 }) => {
       await page.setViewportSize(viewport);
-      await page.goto(`http://localhost/?view=${view}`);
+      await page.goto(`http://localhost/?view=${view === "stepper-expanded" ? "stepper" : view}`);
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: bundleJs });
       await page.locator("main h1").waitFor();
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       await page.waitForTimeout(80);
+      if (view === "stepper-expanded") {
+        const toggle = page.locator('[aria-controls="journey-details"]');
+        await toggle.press("Enter");
+        await page.locator("#journey-details").waitFor();
+      }
     };
 
     // 1. Stepper keyboard navigation, autosave alert, combobox, dialogs
-    await openView("stepper", "light");
+    await openView("stepper-expanded", "light");
     const step4 = page.getByRole("button", { name: /4\. Documentos/i });
     await step4.focus();
     await page.keyboard.press("ArrowRight");
@@ -1086,7 +1091,7 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     assert.equal(await page.evaluate(() => document.activeElement?.id), "target-doc-2");
 
     // 4. Mobile touch target check (390x800) on stepper buttons and autosave retry
-    await openView("stepper", "light", { width: 390, height: 800 });
+    await openView("stepper-expanded", "light", { width: 390, height: 800 });
     const smallTargets = await page.evaluate(() => {
       const nodes = Array.from(document.querySelectorAll('#project-journey button:enabled'));
       return nodes
@@ -1183,6 +1188,7 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     // 8. axe-core light & dark across all journey screens (Etapas 0-7 + proposta + stepper/checklist/elektro)
     const views = [
       "stepper",
+      "stepper-expanded",
       "overview",
       "client",
       "sizing",

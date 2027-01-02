@@ -331,31 +331,6 @@ textarea {
     animation: autosolar-skeleton-sweep 1.4s linear infinite;
   }
 
-  /* Transitions.dev (16-tabs-sliding + 39-button-press-and-hover) adaptado ao eixo vertical da sidebar */
-  .t-sidebar-nav {
-    position: relative;
-  }
-
-  .t-sidebar-pill {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 0;
-    border-radius: var(--radius-control);
-    background: var(--amber-500);
-    opacity: 0;
-    transform: translate3d(0, 0, 0);
-    transition:
-      transform var(--tabs-dur) var(--tabs-ease),
-      height var(--tabs-dur) var(--tabs-ease),
-      width var(--tabs-dur) var(--tabs-ease),
-      opacity var(--duration-quick) var(--tabs-ease);
-    will-change: transform, width, height;
-    z-index: 0;
-    pointer-events: none;
-  }
-
   .t-sidebar-tab {
     position: relative;
     z-index: 1;
@@ -381,7 +356,7 @@ textarea {
     transition-duration: var(--tabs-dur), var(--press-hover-in), var(--press-dur);
   }
 
-  .t-sidebar-nav:not([data-sliding="true"]) .t-sidebar-tab[data-active="true"] {
+  .t-sidebar-tab[data-active="true"] {
     background-color: var(--amber-500);
   }
 
@@ -512,7 +487,6 @@ textarea {
     transform: none;
   }
 
-  .t-sidebar-pill,
   .t-sidebar-tab,
   .t-sidebar-tab svg,
   .t-stepper-pill,
@@ -589,7 +563,7 @@ textarea {
     display: none;
   }
 
-  .t-sidebar-pill,
+  .t-sidebar-tab[data-active="true"],
   .t-stepper-pill {
     border: 2px solid Highlight;
   }
