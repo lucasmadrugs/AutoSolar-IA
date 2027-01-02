@@ -338,3 +338,11 @@ def manifest_for_code(code: str):
 def get_manifest():
     """Retorna o manifesto padrão CPFL Paulista (contratos globais de módulo)."""
     return manifest_for_code("CPFL-P")
+
+
+def get_requirements_guide(code: str, utility_key: str):
+    """Retorna o guia de exigências de campo exclusivo da distribuidora CPFL informada."""
+    from .cpfl_gd.requirements import build_requirements_guide
+
+    return build_requirements_guide(code, utility_key)
+

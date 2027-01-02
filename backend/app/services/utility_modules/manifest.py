@@ -185,6 +185,136 @@ class ManifestoModulo(BaseModel):
     protocolo: InstrucoesProtocolo
 
 
+FaseExigenciaId = Literal["antes_comprar_instalar", "instalacao", "vistoria"]
+NivelExigencia = Literal["obrigatorio", "recomendado", "condicional"]
+CategoriaExigencia = Literal[
+    "equipamento",
+    "documentacao",
+    "padrao_entrada",
+    "sinalizacao",
+    "protecao",
+    "vistoria",
+    "seguranca",
+]
+StatusGuiaExigencias = Literal["validado_norma_oficial", "pendente_levantamento"]
+ModeloPlacaVisual = Literal["cpfl_quadrada_13x13", "enel_adesivo_ou_retangular"]
+
+
+class FonteOficialNorma(BaseModel):
+    """Citação verificada de norma técnica ou portaria oficial vigente."""
+
+    norma: str = Field(..., min_length=1)
+    versao: str = Field(..., min_length=1)
+    item: str = Field(..., min_length=1)
+    pagina: str = Field(..., min_length=1)
+    url_oficial: str | None = None
+
+
+class ItemExigenciaConcessionaria(BaseModel):
+    """Exigência operacional de campo vinculada a pelo menos uma fonte oficial."""
+
+    id: str
+    fase: FaseExigenciaId
+    titulo: str
+    resumo: str
+    obrigatoriedade: NivelExigencia
+    quando_aplica: str
+    categoria: CategoriaExigencia
+    fontes: list[FonteOficialNorma] = Field(..., min_length=1)
+
+
+class PlacaAdvertenciaGuia(BaseModel):
+    """Especificação normativa verificada da placa ou etiqueta de advertência."""
+
+    titulo: str
+    modelo_visual: ModeloPlacaVisual
+    texto_linhas: list[str]
+    dimensoes: str
+    material: str
+    quantidade_minima: int
+    fixacao: str
+    proibicoes: list[str] = Field(default_factory=list)
+    observacao_divergencia: str | None = None
+    fontes: list[FonteOficialNorma] = Field(..., min_length=1)
+
+
+class PontoAusenteNaNorma(BaseModel):
+    """Tópico verificado e conscientemente omitido por não constar na norma oficial."""
+
+    topico: str
+    constatacao: str
+    normas_verificadas: list[str]
+
+
+class CanalEmailExigencias(BaseModel):
+    """Estado real do canal de envio por e-mail da guia de exigências."""
+
+    disponivel: bool = False
+    status: Literal["pendente", "disponivel"] = "pendente"
+    motivo: str
+
+
+class GuiaExigenciasConcessionaria(BaseModel):
+    """Guia declarativo isolado por distribuidora ('O que a concessionária exige')."""
+
+    status: StatusGuiaExigencias
+    modulo_id: str
+    distribuidora_chave: str
+    distribuidora_codigo: str
+    distribuidora_nome: str
+    escopo_validado: str
+    aviso_honesto: str
+    data_validacao: str | None = None
+    normas_base: list[FonteOficialNorma] = Field(default_factory=list)
+    placa_advertencia: PlacaAdvertenciaGuia | None = None
+    itens: list[ItemExigenciaConcessionaria] = Field(default_factory=list)
+    pontos_nao_previstos_na_norma: list[PontoAusenteNaNorma] = Field(default_factory=list)
+    envio_email: CanalEmailExigencias
+
+
+def default_email_channel_status() -> CanalEmailExigencias:
+    """Retorna o estado real atual do envio de guias por e-mail (restrito a eventos de conta)."""
+    return CanalEmailExigencias(
+        disponivel=False,
+        status="pendente",
+        motivo=(
+            "Envio por e-mail pendente: o canal transacional da plataforma segue restrito a "
+            "eventos de conta (recuperação de senha) e aguarda definição de remetente/domínio "
+            "para envio de guias de exigências."
+        ),
+    )
+
+
+def build_pending_requirements_guide(
+    utility_key: str,
+    code: str,
+    display_name: str,
+    modulo_id: str,
+    *,
+    aviso_custom: str | None = None,
+) -> GuiaExigenciasConcessionaria:
+    """Retorna um guia honestamente vazio para distribuidoras ainda sem validação item a item."""
+    return GuiaExigenciasConcessionaria(
+        status="pendente_levantamento",
+        modulo_id=modulo_id,
+        distribuidora_chave=utility_key,
+        distribuidora_codigo=code,
+        distribuidora_nome=display_name,
+        escopo_validado="Levantamento normativo pendente",
+        aviso_honesto=aviso_custom
+        or (
+            "As exigências de campo desta distribuidora ainda não foram validadas item a item "
+            "na norma oficial vigente. Nenhum requisito foi importado de outra concessionária."
+        ),
+        data_validacao=None,
+        normas_base=[],
+        placa_advertencia=None,
+        itens=[],
+        pontos_nao_previstos_na_norma=[],
+        envio_email=default_email_channel_status(),
+    )
+
+
 APLICABILIDADE_MOTIVOS: dict[str, str] = {
     "potencia_lte_10": "Aplicável apenas para potência de geração ≤ 10 kW.",
     "potencia_gt_10": "Aplicável apenas para potência de geração acima de 10 kW.",
