@@ -291,7 +291,7 @@ export default function TechnicalProfilePage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="@container/profile min-w-0 space-y-6 [overflow-wrap:anywhere]">
       {isOnboardingMode && user?.plano === "beta_convite" && (
         <BetaWelcome key={user.usuario_id} user={user} ready={false} />
       )}
@@ -415,7 +415,7 @@ export default function TechnicalProfilePage() {
         <div
           role="tablist"
           aria-label="Seções do perfil técnico e configurações"
-          className="surface-sheet flex flex-wrap gap-1.5 p-1.5"
+          className="surface-sheet grid grid-cols-2 gap-1.5 p-1.5 @min-[36rem]/profile:grid-cols-12 @min-[64rem]/profile:grid-cols-7"
         >
           {tabs.map(({ id, label, Icon, ready }) => {
             const selected = activeTab === id;
@@ -428,7 +428,10 @@ export default function TechnicalProfilePage() {
                 aria-selected={selected}
                 onClick={() => setActiveTab(id)}
                 className={cn(
-                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-3.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none sm:text-sm",
+                  "app-focus inline-flex min-h-11 min-w-0 flex-col cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-1 py-2 text-xs font-semibold transition-colors duration-[var(--duration-quick)]",
+                  "last:col-span-2",
+                  "@min-[36rem]/profile:col-span-3 @min-[36rem]/profile:last:col-span-3 @min-[36rem]/profile:[&:nth-child(-n+3)]:col-span-4",
+                  "@min-[64rem]/profile:col-span-1 @min-[64rem]/profile:last:col-span-1 @min-[64rem]/profile:[&:nth-child(-n+3)]:col-span-1",
                   selected
                     ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
@@ -441,7 +444,7 @@ export default function TechnicalProfilePage() {
                   )}
                   aria-hidden={true}
                 />
-                <span className="whitespace-nowrap">{label}</span>
+                <span className="text-balance">{label}</span>
                 {isOnboardingMode && typeof ready === "boolean" && (
                   <span
                     className={cn(
@@ -463,8 +466,8 @@ export default function TechnicalProfilePage() {
       )}
 
       {loading ? (
-        <SkeletonGroup label="Carregando perfil técnico…" className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="surface-sheet space-y-4 p-6 xl:col-span-8">
+        <SkeletonGroup label="Carregando perfil técnico…" className="grid min-w-0 grid-cols-1 gap-6">
+          <div className="surface-sheet space-y-4 p-6">
             <Skeleton className="h-6 w-56" />
             <Skeleton className="h-11 w-full" />
             <div className="grid grid-cols-2 gap-4">
@@ -473,7 +476,7 @@ export default function TechnicalProfilePage() {
             </div>
             <Skeleton className="h-32 w-full" />
           </div>
-          <div className="surface-sheet h-72 xl:col-span-4" />
+          <div className="surface-sheet h-72" />
         </SkeletonGroup>
       ) : activeTab === "seguranca" ? (
         user && <SecondFactor key={user.usuario_id} />
@@ -482,7 +485,7 @@ export default function TechnicalProfilePage() {
       ) : activeTab === "direitos" ? (
         user && <PrivacyRights key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "comunicacoes" ? (
-        <div className="max-w-3xl">
+        <div className="w-full">
           {user && <MarketingPreference key={user.usuario_id} />}
         </div>
       ) : loadFailed ? (
@@ -501,8 +504,8 @@ export default function TechnicalProfilePage() {
           }
         />
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="space-y-6 xl:col-span-8">
+        <>
+          <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
             {/* Aba 1: Dados da Empresa */}
             <div hidden={activeTab !== "empresa"}>
               <Card>
@@ -696,22 +699,22 @@ export default function TechnicalProfilePage() {
             </div>
 
             <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {activeTab === "empresa" && (
-                  <Button type="button" variant="outline" onClick={() => setActiveTab("rt")}>
+                  <Button className="max-w-full whitespace-normal" type="button" variant="outline" onClick={() => setActiveTab("rt")}>
                     Próxima seção: Responsável Técnico
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 )}
                 {activeTab === "rt" && (
-                  <Button type="button" variant="outline" onClick={() => setActiveTab("proposta")}>
+                  <Button className="max-w-full whitespace-normal" type="button" variant="outline" onClick={() => setActiveTab("proposta")}>
                     Próxima seção: Identidade da Proposta
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 )}
               </div>
 
-              <Button id="btn-save-profile" type="submit" size="lg" loading={saving}>
+              <Button className="max-w-full whitespace-normal" id="btn-save-profile" type="submit" size="lg" loading={saving}>
                 {!saving &&
                   (isOnboardingMode ? (
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -728,11 +731,9 @@ export default function TechnicalProfilePage() {
                 )}
               </Button>
             </div>
-          </div>
+          </form>
 
-          {/* Coluna direita: Pré-visualizações ao vivo (Carimbo Técnico + Capa da Proposta PDF) */}
-          <div className="xl:col-span-4">
-            <div className="sticky top-6 space-y-5">
+          <div className="grid min-w-0 gap-5 @min-[48rem]/profile:grid-cols-2">
               <Card className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--amber-500)] bg-[var(--chrome-dark)] text-[var(--on-dark)]">
                   <div className="flex items-center gap-2">
@@ -841,9 +842,8 @@ export default function TechnicalProfilePage() {
                   />
                 </CardContent>
               </Card>
-            </div>
           </div>
-        </form>
+        </>
       )}
     </div>
   );

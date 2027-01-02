@@ -1,5 +1,7 @@
 "use client";
 
+import { EquipmentView, useEquipmentView } from "@/components/library/EquipmentView";
+
 import { ManualModuleFields, moduleSpecs } from "../library/ManualModuleFields";
 import { inmetroLabel, isRegistryQuery } from "@/lib/inmetro";
 
@@ -189,6 +191,7 @@ export function CompleteSizingTab({
 
   // Filtros
   const [selectedSupplier, setSelectedSupplier] = useState<string>("ALL");
+  const view = useEquipmentView();
   const [moduleSearch, setModuleSearch] = useState("");
   const [moduleBrand, setModuleBrand] = useState("ALL");
   const [modulePopularOnly, setModulePopularOnly] = useState(false);
@@ -1363,6 +1366,7 @@ export function CompleteSizingTab({
                 </div>
               </div>
 
+              <EquipmentView view={view} />
               {loadingLib ? (
                 <div role="status" className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
@@ -1385,7 +1389,7 @@ export function CompleteSizingTab({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[60dvh] overflow-y-auto pr-1 sm:max-h-[440px]">
+                <div className={cn("@container grid max-h-[60dvh] grid-cols-1 gap-3 overflow-y-auto p-1 sm:max-h-[440px]", view === "grid" && "md:grid-cols-2")}>
                   {filteredModules.map((doc) => {
                     const isSelected = activeModuleId === doc.id;
                     const specs = doc.specs_json || {};
@@ -1394,7 +1398,8 @@ export function CompleteSizingTab({
                         key={doc.id}
                         id={`module-card-${doc.id}`}
                         className={cn(
-                          "relative flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
+                          "relative flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
+                          view === "list" && "@2xl:flex-row @2xl:items-center",
                           isSelected
                             ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
                             : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
@@ -1445,7 +1450,7 @@ export function CompleteSizingTab({
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2", view === "list" && "@2xl:shrink-0 @2xl:border-0 @2xl:pt-0")}>
                           <div className="relative z-10 flex flex-wrap items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button
@@ -1603,6 +1608,7 @@ export function CompleteSizingTab({
                 </div>
               </div>
 
+              <EquipmentView view={view} />
               {loadingLib ? (
                 <div role="status" className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
@@ -1626,7 +1632,7 @@ export function CompleteSizingTab({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[60dvh] overflow-y-auto pr-1 sm:max-h-[440px]">
+                <div className={cn("@container grid max-h-[60dvh] grid-cols-1 gap-3 overflow-y-auto p-1 sm:max-h-[440px]", view === "grid" && "md:grid-cols-2")}>
                   {filteredInverters.map((doc) => {
                     const isSelected = activeInverterId === doc.id;
                     const specs = doc.specs_json || {};
@@ -1643,7 +1649,8 @@ export function CompleteSizingTab({
                         key={doc.id}
                         id={`inverter-card-${doc.id}`}
                         className={cn(
-                          "relative flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
+                          "relative flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
+                          view === "list" && "@2xl:flex-row @2xl:items-center",
                           isSelected
                             ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
                             : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
@@ -1702,7 +1709,7 @@ export function CompleteSizingTab({
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2", view === "list" && "@2xl:shrink-0 @2xl:border-0 @2xl:pt-0")}>
                           <div className="relative z-10 flex flex-wrap items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button

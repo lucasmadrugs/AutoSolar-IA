@@ -77,7 +77,7 @@ export function BackupData({ userId }: { userId: string }) {
   );
 
   return (
-    <section role="tabpanel" aria-labelledby="tab-perfil-backup" className="max-w-3xl space-y-5 text-sm leading-relaxed text-[var(--ink)]">
+    <section role="tabpanel" aria-labelledby="tab-perfil-backup" className="w-full space-y-5 text-sm leading-relaxed text-[var(--ink)]">
       <Card>
         <CardHeader><CardTitle>Inventário da conta</CardTitle></CardHeader>
         <CardContent className="space-y-3">
