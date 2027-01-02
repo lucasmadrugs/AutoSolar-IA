@@ -549,7 +549,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
             <h1 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)]">
               Novo Projeto
             </h1>
-            <HelpCenter />
+            <HelpCenter screen="Novo Projeto" step={step} />
           </div>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             Preencha os dados do cliente e a fatura, depois escolha os equipamentos para gerar o

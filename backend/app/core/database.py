@@ -368,6 +368,7 @@ def init_db() -> None:
         normas,
         project,
         project_mutation,
+        project_review,
         projeto_acompanhamento,
         proposta,
         technical_profile,
@@ -385,8 +386,8 @@ def init_db() -> None:
             Base.metadata.create_all(bind=conn)
         if conn.dialect.name == "postgresql":
             conn.exec_driver_sql("SELECT pg_advisory_xact_lock(70420183)")
-            # A 017 é manual, com SELECT público ao tenant, diferente das tabelas privadas.
-            manual = MANUAL_MIGRATION_TABLES | {"utility_pauses"}
+            # 017 e 018 têm políticas próprias para a role de tenant.
+            manual = MANUAL_MIGRATION_TABLES | {"utility_pauses", "project_review_events"}
             core_tables = [t for t in Base.metadata.sorted_tables if t.name not in manual]
             Base.metadata.create_all(bind=conn, tables=core_tables)
         inspector = inspect(conn)
