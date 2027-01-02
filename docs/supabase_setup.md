@@ -118,3 +118,45 @@ Para testar em PostgreSQL descartável, defina `AUTOSOLAR_TEST_POSTGRES_URL` e e
 `python -m pytest -q tests/test_postgres_rls.py` em `backend`. O teste cria empresas e
 projetos fictícios e usa uma única conexão no pool. SQLite continua usando os filtros
 da API e não oferece RLS nativo.
+
+## Prova negativa da Data API (item 267)
+
+O teste `test_data_api_denied` usa o PostgreSQL descartável do CI. O navegador
+da plataforma usa FastAPI. Um usuário autenticado do produto não precisa de
+acesso direto pelo papel PostgreSQL `authenticated`.
+
+A prova mede o resultado do [perfil de isolamento](../backend/security/data_api.sql)
+aplicado após as migrations, dentro de uma transação de teste. **O perfil não é
+aplicado no startup nem comprova a configuração de um ambiente publicado.**
+As migrations existentes têm escopos diferentes de FORCE e algumas revogações
+condicionais à existência dos papéis. Repetir a inicialização antiga pode
+remover FORCE de catálogos.
+
+1. Cria os dois papéis sem login, tabela, view atualizável, funções de leitura e
+   escrita com privilégios do proprietário e um modelo mínimo de
+   `storage.buckets` e `storage.objects`. Concede acesso direto e via PUBLIC e
+   confirma operações permitidas antes do isolamento.
+2. Recusa bucket público e aplica o perfil duas vezes. Para cada papel, verifica
+   as ACLs efetivas de tabelas, colunas e rotinas no catálogo. Exige SQLSTATE
+   42501 em SELECT, INSERT, UPDATE, DELETE, chamadas das funções e uso da sequência
+   de projetos. Verifica ENABLE e FORCE em cada tabela.
+3. Devolve privilégios CRUD a ambos e simula uma política permissiva nas tabelas
+   sintéticas. A política restritiva mantém linhas invisíveis, bloqueia inserção
+   e impede alteração e exclusão. O teste reverte os objetos sintéticos ao sair.
+
+### Limites da prova
+
+O SQL pressupõe esquema public exclusivo do AutoSolar, controle administrativo
+sobre os objetos e acesso de serviço compatível com FORCE. Pode interromper
+autenticação, tarefas de serviço e extensões que dependam dos privilégios
+anteriores. Não execute em banco compartilhado ou em produção. Não altere
+tabelas gerenciadas do Supabase com esse roteiro. A prova cobre os objetos
+presentes na execução. Refaça a conferência depois de criar objetos ou trocar
+o proprietário. Não há concessão de BYPASSRLS pelo script.
+
+O CI valida a fronteira PostgreSQL. Para validar também PostgREST e Storage HTTP,
+use uma instância Supabase descartável autorizada, com dados sintéticos e
+bucket privado. Confira as operações com chave pública e sessão de teste,
+sem chave de serviço no cliente. Compare leituras e tentativas de gravação com
+um controle autorizado e confirme que os objetos originais ficaram intactos.
+Não confunda ausência de rota ou sessão inválida com prova de isolamento.
