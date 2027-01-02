@@ -1,6 +1,6 @@
 "use client";
 
-import { type FocusEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const TOP_ALWAYS_VISIBLE_PX = 32;
 export const HIDE_DELTA_PX = 16;
@@ -62,12 +62,20 @@ export function useAutoHideStickyHeader({
   resetKey,
   containerRef,
 }: UseAutoHideStickyHeaderOptions) {
-  const [visibility, setVisibility] = useState<{ hidden: boolean; resetKey: string }>({
+  const [visibility, setVisibility] = useState({
+    expanded: false,
     hidden: false,
     resetKey,
   });
   const focusInsideRef = useRef(false);
   const stateRef = useRef<StickyHeaderState>(createInitialStickyHeaderState(0));
+
+  useLayoutEffect(() => {
+    // Ao recolher os detalhes, o navegador pode compensar a altura em scrollY.
+    // Use a posição após o layout para não interpretar a compensação como uma subida.
+    const y = Math.max(0, window.scrollY);
+    stateRef.current = { hidden: visibility.hidden, anchorY: y, lastY: y };
+  }, [visibility.expanded, visibility.hidden]);
 
   useEffect(() => {
     const currentY = Math.max(0, window.scrollY || 0);
@@ -79,6 +87,11 @@ export function useAutoHideStickyHeader({
     const update = () => {
       rafId = null;
       const el = containerRef.current;
+      // Antes de chegar ao topo a barra faz parte do conteúdo, inclusive no celular.
+      if (el && !stateRef.current.hidden && el.getBoundingClientRect().top > 0) {
+        stateRef.current = createInitialStickyHeaderState(window.scrollY);
+        return;
+      }
       const hasFocusInside =
         focusInsideRef.current || Boolean(el && el.contains(document.activeElement));
       const next = computeStickyHeaderVisibility(stateRef.current, {
@@ -87,7 +100,7 @@ export function useAutoHideStickyHeader({
         enabled,
       });
       if (next.hidden !== stateRef.current.hidden) {
-        setVisibility({ hidden: next.hidden, resetKey });
+        setVisibility({ hidden: next.hidden, expanded: false, resetKey });
       }
       stateRef.current = next;
     };
@@ -97,8 +110,15 @@ export function useAutoHideStickyHeader({
       rafId = window.requestAnimationFrame(update);
     };
 
+    function restore() {
+      stateRef.current = createInitialStickyHeaderState(window.scrollY);
+      setVisibility({ hidden: false, expanded: false, resetKey });
+    }
+
+    window.addEventListener("pageshow", restore);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      window.removeEventListener("pageshow", restore);
       window.removeEventListener("scroll", onScroll);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
@@ -108,7 +128,7 @@ export function useAutoHideStickyHeader({
     focusInsideRef.current = true;
     const currentY = typeof window !== "undefined" ? Math.max(0, window.scrollY || 0) : 0;
     stateRef.current = { hidden: false, anchorY: currentY, lastY: currentY };
-    setVisibility({ hidden: false, resetKey });
+    setVisibility((state) => ({ ...state, hidden: false }));
   }
 
   function onBlur(event: FocusEvent<HTMLElement>) {
@@ -117,6 +137,16 @@ export function useAutoHideStickyHeader({
     }
   }
 
-  const hidden = enabled && visibility.resetKey === resetKey ? visibility.hidden : false;
-  return { hidden, onFocus, onBlur };
+  // Não restaure a expansão de uma etapa anterior ao voltar pelo histórico.
+  if (visibility.resetKey !== resetKey) {
+    setVisibility({ resetKey, hidden: false, expanded: false });
+  }
+
+  return {
+    hidden: enabled && visibility.hidden,
+    expanded: !enabled || visibility.expanded,
+    toggle: () => setVisibility((state) => ({ ...state, expanded: !state.expanded })),
+    onFocus,
+    onBlur,
+  };
 }

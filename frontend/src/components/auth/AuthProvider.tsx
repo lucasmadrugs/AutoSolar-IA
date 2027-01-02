@@ -164,8 +164,8 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
               <a href="#conteudo-plataforma" className="skip-link">
                 Ir ao conteúdo principal
               </a>
-              <AppSidebar />
-              <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+              <AppSidebar key={user.usuario_id} />
+              <div className="flex min-w-0 flex-1 flex-col">
                 <PlatformHeader />
                 {pending}
                 <main id="conteudo-plataforma" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
