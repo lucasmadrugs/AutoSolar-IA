@@ -21,6 +21,7 @@ from app.models.integrador import (
 )
 from app.models.normas import NormaConcessionariaDocumento, NormaConcessionariaRegra
 from app.models.project import Project
+from app.models.project_review import ProjectReviewEvent
 from app.models.project_mutation import ProjectMutationReceipt
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.proposta import Proposta
@@ -184,7 +185,7 @@ def erase(db, user, company, confirmation):
     sessions = select(UserSession.id).where(UserSession.usuario_id == uid, UserSession.integrador_id == cid)
     db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.session_id.in_(sessions)))
     db.execute(delete(UserSession).where(UserSession.usuario_id == uid, UserSession.integrador_id == cid))
-    for model in (AuditLog, TenantUsageEvent):
+    for model in (AuditLog, TenantUsageEvent, ProjectReviewEvent):
         stmt = delete(model).where(model.integrador_id == cid)
         db.execute(stmt if close else stmt.where(model.usuario_id == uid))
 

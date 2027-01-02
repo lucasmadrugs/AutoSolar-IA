@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import ValidationError
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
 from app.api.v1.profile import _is_profile_complete
@@ -22,6 +22,7 @@ from app.core.security_crypto import hash_cpf_cnpj
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
 from app.models.project import Project
+from app.models.project_review import ProjectReviewEvent
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.bom import Configuration
@@ -1310,6 +1311,9 @@ def delete_project(
         db.rollback()
         raise HTTPException(409, "Novos arquivos foram anexados durante a exclusão. Tente novamente.")
 
+    db.execute(delete(ProjectReviewEvent).where(
+        ProjectReviewEvent.integrador_id == ctx.integrador_id, ProjectReviewEvent.project_id == project.id,
+    ))
     db.delete(project)
     db.commit()
     record_audit_log(
